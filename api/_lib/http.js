@@ -22,19 +22,17 @@ const handle = methods => async (req, res) => {
   }
 };
 
-// A licence code is the only credential. Only its hash is stored.
-const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-const newKey = () => { let s = ''; while (s.length < 20) { const b = crypto.randomBytes(1)[0]; if (b < 248) s += ABC[b % 31]; } return s.match(/.{5}/g).join('-'); };
-const cleanKey = k => String(k || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
-const keyHash = k => sha('rough-air:' + cleanKey(k));
-
+// Signing in gives the browser a random token. Only its hash is stored here.
+const newToken = () => crypto.randomBytes(32).toString('base64url');
 async function pilot(req, must = true) {
-  const k = cleanKey((req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
-  const [p] = k.length === 20 ? await db.query('select id, name, save from pilots where key_hash = $1', [keyHash(k)]) : [];
-  if (!p && must) throw new Refuse(401, 'signin', 'That licence code is not recognised.');
+  const t = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  const [p] = /^[\w-]{43}$/.test(t) ? await db.query(
+    `select p.id, p.name, p.save, s.token_hash from sessions s join pilots p on p.id = s.pilot_id
+     where s.token_hash = $1 and s.seen_at > now() - interval '180 days'`, [sha(t)]) : [];
+  if (!p && must) throw new Refuse(401, 'signin', 'Please sign in again.');
   return p || null;
 }
 
 const visitor = req => sha('v:' + String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0].trim()).slice(0, 24);
 
-module.exports = { handle, Refuse, newKey, keyHash, pilot, visitor, sha };
+module.exports = { handle, Refuse, newToken, pilot, visitor, sha };

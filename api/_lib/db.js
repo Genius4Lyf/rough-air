@@ -4,9 +4,12 @@ let run, ready;
 
 const TABLES = [
   `create table if not exists pilots (
-     id serial primary key, name text not null, lname text not null unique, key_hash text not null unique,
+     id serial primary key, name text not null, lname text not null unique, pass text not null,
      save jsonb, hidden boolean not null default false,
-     created_at timestamptz not null default now(), seen_at timestamptz not null default now())`,
+     created_at timestamptz not null default now())`,
+  `create table if not exists sessions (
+     token_hash text primary key, pilot_id int not null references pilots(id) on delete cascade,
+     seen_at timestamptz not null default now())`,
   `create table if not exists flights (
      id bigserial primary key, day int not null, pilot_id int not null references pilots(id) on delete cascade,
      score int not null, fpm int not null, plane text not null, hash text not null,

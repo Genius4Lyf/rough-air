@@ -23,7 +23,7 @@ The tables are created on first use. Without a database the game still plays, an
 
 ## How the world board works
 
-- **Captains** sign in with a name and a licence code. The server stores the name, a hash of the code, saved progress and landing scores. No email or password is collected.
+- **Captains** sign in with a name and password. The server stores the name, a salted hash of the password, saved progress and landing scores. No email is collected, so a forgotten password can't be reset.
 - **Scores are checked.** The game records the controls for each daily flight, and the server flies them again with the same `sim.js`. Only the score worked out there counts. This stops edited scores, though not a program that really flies the plane.
 - **Three landings a day** count for each captain, and the best one is shown.
 - **Changing the flight model:** raise `VERSION` in `sim.js` whenever a change could alter a score, so old pages are asked to reload.
