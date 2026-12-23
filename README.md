@@ -10,11 +10,24 @@ There is no build step. Serve the folder and open it:
 npx serve .
 ```
 
+That runs the game without the world board. For the board as well, use `npx vercel dev` with a `DATABASE_URL`.
+
 ## Put it online
 
-It is a static site. On Vercel, import this repository, choose "Other" as the framework, and leave the build command and output folder empty.
+Vercel deploys every push to `main`. The game itself needs no settings. The world board needs a database:
 
-Once it is on its own address, "Challenge a friend" copies a link that opens the challenge directly, in place of a code.
+1. In Vercel, open the project, then Storage, then create a Neon database and connect it to this project.
+2. Redeploy, so the new `DATABASE_URL` setting is picked up.
+
+The tables are created on first use. Without a database the game still plays, and the world board says it is not switched on yet.
+
+## How the world board works
+
+- **Captains** sign in with a name and a licence code. The server stores the name, a hash of the code, saved progress and landing scores. No email or password is collected.
+- **Scores are checked.** The game records the controls for each daily flight, and the server flies them again with the same `sim.js`. Only the score worked out there counts. This stops edited scores, though not a program that really flies the plane.
+- **Three landings a day** count for each captain, and the best one is shown.
+- **Changing the flight model:** raise `VERSION` in `sim.js` whenever a change could alter a score, so old pages are asked to reload.
+- **Hiding a captain:** run `update pilots set hidden = true where lname = 'the name in lower case';` in the Neon SQL editor.
 
 ## Controls
 
@@ -32,6 +45,7 @@ Once it is on its own address, "Challenge a friend" copies a link that opens the
 | `sim.js` | Routes, weather, terrain heights, flight physics, scoring, autopilot. No graphics |
 | `world.js` | Everything drawn in 3D: aircraft, cockpit, land, sea, sky, storms, film effects |
 | `game.js` | Menus, controls, sound, cameras, saving, daily storm, challenge codes |
+| `api/` | Sign-in, saved progress and the world board |
 | `art/` | Loading-screen pictures, rendered by the game itself |
 
 ## Common changes
@@ -42,7 +56,7 @@ Once it is on its own address, "Challenge a friend" copies a link that opens the
 
 ## Good to know
 
-- Progress is saved in each player's browser only. There are no accounts or shared leaderboard yet.
-- The daily storm is generated from the date, so every player gets the same one without a server.
-- Scores are calculated in the browser, so challenge codes can be faked by someone determined. A public leaderboard would need checks on a server.
+- Progress is saved in the browser, and online too once a captain signs in.
+- The daily storm is generated from the date, so every player gets the same one.
+- Challenge codes are worked out in the browser, so they can be faked. The world board can't be faked that way.
 - three.js 0.160.0 and the Saira typeface load from jsDelivr.

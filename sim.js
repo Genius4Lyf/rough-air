@@ -246,6 +246,16 @@ class Sim{
     this.stars=[true,this.hits/this.L.gates.length>=.8,!this.bush&&f<300];this.ev('finish');
   }
 }
+// ---------------------------------------------------------------- flight records. The server flies these again to check a score.
+// Raise VERSION whenever a change to this file could alter a score.
+const VERSION=1,STEP=1/60,dayKey=n=>{const d=new Date(Date.UTC(2026,0,1+n));return d.getUTCFullYear()+'-'+(d.getUTCMonth()+1)+'-'+d.getUTCDate()};
+class Log{ // runs of identical controls: count, stick x, stick y, thrust and key flag
+  constructor(){this.b=[];this.n=0;this.k=null}
+  add(x,y,thr,key){const q=[Math.round(clamp(x,-1,1)*100),Math.round(clamp(y,-1,1)*100),Math.round(clamp(thr,0,1)*100)+(key?128:0)],k=q.join();if(k!==this.k||this.n===255){this.flush();this.k=k;this.q=q}this.n++;return{x:q[0]/100,y:q[1]/100,thr:(q[2]&127)/100,key:!!key}}
+  flush(){if(this.n)this.b.push(this.n,this.q[0]&255,this.q[1]&255,this.q[2]);this.n=0}
+  pack(){this.flush();this.k=null;let s='';for(let i=0;i<this.b.length;i+=4096)s+=String.fromCharCode(...this.b.slice(i,i+4096));return btoa(s)}
+}
+function unpackLog(t){let s;try{s=atob(t)}catch(e){return null}if(!s.length||s.length%4)return null;const out=[],i8=v=>(v>127?v-256:v)/100;let total=0;for(let i=0;i<s.length;i+=4){const n=s.charCodeAt(i),x=i8(s.charCodeAt(i+1)),y=i8(s.charCodeAt(i+2)),c=s.charCodeAt(i+3),thr=(c&127)/100;total+=n;if(!n||Math.abs(x)>1||Math.abs(y)>1||thr>1||total>60*900)return null;out.push([n,{x,y,thr,key:c>127}])}return out}
 RA.grade=(f,bush)=>bush?'Off-field':f<160?'Butter':f<300?'Smooth':f<720?'Firm':f<1150?'Hard':'Bone-shaker';
 
 // ---------------------------------------------------------------- autopilot: menu backdrop, and proof that every route can be flown
@@ -264,5 +274,5 @@ function autopilot(s,skill=1){
   if(!g&&s.agl<14&&al>-D.len/2-60){const sink=-.35-s.agl*.17;tp=s.pitch+(sink-s.vy)*.09;o.thr=0}
   o.y=clamp(tp>0?tp/(25*DEG):tp/(28*DEG),-1,1);return o;
 }
-Object.assign(RA,{clamp,lerp,smooth,angDiff,DEG,rng,hashStr,makeNoise,STAGES,PLANES,dailyStage,buildLand,cellGlow,funnelPos,flockPos,Sim,autopilot,K,FPM,FT,KT});
+Object.assign(RA,{clamp,lerp,smooth,angDiff,DEG,rng,hashStr,makeNoise,STAGES,PLANES,dailyStage,buildLand,cellGlow,funnelPos,flockPos,Sim,Log,unpackLog,dayKey,VERSION,STEP,autopilot,K,FPM,FT,KT});
 })(typeof window!=='undefined'?window:globalThis);
