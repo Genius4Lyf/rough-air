@@ -23,7 +23,14 @@ The tables are created on first use. Without a database the game still plays, an
 
 ## How the world board works
 
-- **Captains** sign in with a name and password. The server stores the name, a salted hash of the password, saved progress and landing scores. No email is collected, so a forgotten password can't be reset.
+- **Captains** sign in with a name and password. The server stores the name, a salted hash of the password, saved progress and landing scores. No email is collected.
+- **Forgotten passwords:** the captain answers the security question they chose at sign-up. The answer is stored hashed, and six wrong answers lock it for a day. The questions are `ASK` in `game.js`: add new ones at the end only, and raise `QUESTIONS` in `api/pilot.js` to match.
+- **Helping someone who emails you:** first check they own the account, for example by asking which planes they have or their best score. Then run this in the Neon SQL editor with their name in lower case and a code you make up (at least 6 characters), and send them the code. They choose "Forgot password", then "I have a code".
+
+  ```sql
+  update pilots set reset_code = 'make-up-a-code', reset_until = now() + interval '2 days' where lname = 'their name';
+  ```
+
 - **Scores are checked.** The game records the controls for each daily flight, and the server flies them again with the same `sim.js`. Only the score worked out there counts. This stops edited scores, though not a program that really flies the plane.
 - **Three landings a day** count for each captain, and the best one is shown.
 - **Changing the flight model:** raise `VERSION` in `sim.js` whenever a change could alter a score, so old pages are asked to reload.

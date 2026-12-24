@@ -7,6 +7,9 @@ const TABLES = [
      id serial primary key, name text not null, lname text not null unique, pass text not null,
      save jsonb, hidden boolean not null default false,
      created_at timestamptz not null default now())`,
+  // way back in: a question and hashed answer, or a one-time code set by the owner
+  `alter table pilots add column if not exists question int, add column if not exists answer text,
+     add column if not exists reset_code text, add column if not exists reset_until timestamptz`,
   `create table if not exists sessions (
      token_hash text primary key, pilot_id int not null references pilots(id) on delete cascade,
      seen_at timestamptz not null default now())`,

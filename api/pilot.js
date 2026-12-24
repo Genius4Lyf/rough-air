@@ -1,4 +1,4 @@
-// Captains: create an account, sign in, sign out, save progress, delete.
+// Captains: create an account, sign in, sign out, reset a password, save progress, delete.
 const crypto = require('crypto');
 const { handle, Refuse, newToken, sha, pilot, visitor } = require('./_lib/http');
 const { query, under } = require('./_lib/db');
@@ -15,6 +15,14 @@ const checkPass = async (p, stored) => {
 const cleanName = n => String(n || '').trim().replace(/\s+/g, ' ');
 const password = p => { if (typeof p !== 'string' || p.length > 200) throw new Refuse(400, 'password', 'That password can’t be used.'); return p.normalize('NFKC'); };
 
+// the wording of the questions is in game.js (ASK); only the number is stored
+const QUESTIONS = 6;
+const cleanAnswer = a => typeof a === 'string' && a.length <= 200 ? a.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') : '';
+const newPass = (pass, name) => {
+  if (pass.length < 6) throw new Refuse(400, 'password', 'Use at least 6 characters for your password.');
+  if (pass.toLowerCase() === name.toLowerCase()) throw new Refuse(400, 'password', 'Your password can’t be your name.');
+};
+
 async function session(id) {
   const token = newToken();
   await query('insert into sessions (token_hash, pilot_id) values ($1, $2)', [sha(token), id]);
@@ -30,11 +38,14 @@ const actions = {
     const name = cleanName(b.name), pass = password(b.password);
     if (!/^[A-Za-z0-9][A-Za-z0-9 ]{1,7}$/.test(name)) throw new Refuse(400, 'name', 'Use 2 to 8 letters or numbers for your name.');
     if (rude.hasMatch(name) || rude.hasMatch(name.replace(/ /g, ''))) throw new Refuse(400, 'name', 'Pick a different name.');
-    if (pass.length < 6) throw new Refuse(400, 'password', 'Use at least 6 characters for your password.');
-    if (pass.toLowerCase() === name.toLowerCase()) throw new Refuse(400, 'password', 'Your password can’t be your name.');
+    newPass(pass, name);
+    const answer = cleanAnswer(b.answer);
+    if (!Number.isInteger(b.question) || b.question < 0 || b.question >= QUESTIONS) throw new Refuse(400, 'question', 'Choose a security question.');
+    if (answer.length < 3) throw new Refuse(400, 'answer', 'Your answer needs at least 3 letters or numbers.');
+    if (answer === cleanAnswer(name) || answer === cleanAnswer(pass)) throw new Refuse(400, 'answer', 'Your answer can’t be your name or password.');
     // generous, because many phones can share one address
     if (!await under('new:' + visitor(req), 40, 3600)) throw new Refuse(429, 'slow', 'Too many new accounts from this connection. Try again in an hour.');
-    const [p] = await query('insert into pilots (name, lname, pass) values ($1, $2, $3) on conflict (lname) do nothing returning id, name', [name, name.toLowerCase(), await hashPass(pass)]);
+    const [p] = await query('insert into pilots (name, lname, pass, question, answer) values ($1, $2, $3, $4, $5) on conflict (lname) do nothing returning id, name', [name, name.toLowerCase(), await hashPass(pass), b.question, await hashPass(answer)]);
     if (!p) throw new Refuse(409, 'taken', `Captain ${name} is already flying. Pick another name, or sign in if that’s you.`);
     return { name: p.name, token: await session(p.id), save: null };
   },
@@ -43,6 +54,30 @@ const actions = {
     await guard(name, req);
     const [p] = await query('select id, name, pass, save from pilots where lname = $1', [name]);
     if (!await checkPass(pass, p && p.pass)) throw new Refuse(403, 'wrong', 'That name and password don’t match.');
+    return { name: p.name, token: await session(p.id), save: p.save };
+  },
+  // forgotten password, step one: which question did this captain choose?
+  async question(req, b) {
+    if (!await under('ask:' + visitor(req), 60, 3600)) throw new Refuse(429, 'slow', 'Too many tries. Wait an hour and try again.');
+    const [p] = await query('select question from pilots where lname = $1', [cleanName(b.name).toLowerCase().slice(0, 20)]);
+    if (!p) throw new Refuse(404, 'unknown', 'There’s no captain by that name.');
+    return { question: p.question };
+  },
+  // step two: the right answer, or a one-time code from the owner, sets a new password and signs out every device
+  async reset(req, b) {
+    const name = cleanName(b.name).toLowerCase().slice(0, 20), pass = password(b.password);
+    newPass(pass, name);
+    const [p] = await query(`select id, name, answer, save, case when reset_until > now() then reset_code end code from pilots where lname = $1`, [name]);
+    if (!p) throw new Refuse(404, 'unknown', 'There’s no captain by that name.');
+    // Few tries, because an answer is easier to guess than a password. Codes have their own count, so
+    // someone guessing answers can't stop the real captain using a code.
+    const byCode = b.code === true, given = cleanAnswer(b.answer);
+    if ((!byCode || p.code) && !await under((byCode ? 'code:' : 'ans:') + name, byCode ? 10 : 6, 86400)) throw new Refuse(429, 'slow', byCode ? 'Too many tries. Email us for help, or try tomorrow.' : 'Too many wrong answers today. Email us for a code, or try tomorrow.');
+    const right = byCode ? !!p.code && given.length >= 6 && given === cleanAnswer(p.code) : !!given && await checkPass(given, p.answer);
+    if (!right) throw new Refuse(403, 'wrong', byCode ? 'That code is wrong or has expired.' : 'That answer doesn’t match.');
+    await query('update pilots set pass = $2, reset_code = null, reset_until = null where id = $1', [p.id, await hashPass(pass)]);
+    await query('delete from sessions where pilot_id = $1', [p.id]);
+    await query('delete from hits where k = any($1)', [['ans:' + name, 'code:' + name, 'in:' + name]]);
     return { name: p.name, token: await session(p.id), save: p.save };
   },
   async signout(req) { const p = await pilot(req, false); if (p) await query('delete from sessions where token_hash = $1', [p.token_hash]); return { ok: true }; }
