@@ -57,6 +57,7 @@ The tables are created on first use. Without a database the game still plays, an
 
 ## Common changes
 
+- **Share banner:** replace `share.jpg` (1200 by 630, under about 300 KB). If the site's address changes, update the `og:` and `twitter:` lines at the top of `index.html`.
 - **Routes and weather:** edit `STAGES` in `sim.js`.
 - **Aircraft handling and unlocks:** edit `PLANES` in `sim.js`. Their shapes and colours are in `SHAPE` in `world.js`.
 - **Light and mood of each weather type:** edit `LOOKS` in `world.js`.
