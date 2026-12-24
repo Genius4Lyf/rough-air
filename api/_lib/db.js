@@ -19,7 +19,10 @@ const TABLES = [
      created_at timestamptz not null default now(), unique (day, hash))`,
   `create index if not exists flights_board on flights (day, score desc)`,
   `create index if not exists flights_pilot on flights (pilot_id, day)`,
-  `create table if not exists hits (k text primary key, n int not null, until timestamptz not null)`
+  `create table if not exists hits (k text primary key, n int not null, until timestamptz not null)`,
+  // Only this server, which owns the tables, may read them. With row security on and no policies,
+  // nothing leaks even if Neon's public Data API is ever pointed at them.
+  ...['pilots', 'flights', 'sessions', 'hits'].map(t => `alter table ${t} enable row level security`)
 ];
 
 async function query(text, params = []) {
