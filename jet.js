@@ -113,7 +113,7 @@ class Jet{
     if(this.auto&&this.lever[0]>.2){this.auto=0;this.spdbrk=0}
     const sp=this.spdbrk*(wow?1:.62);this.spoiler+=clamp(sp-this.spoiler,-dt*2.2,dt*2.2);
     let b=this.brakeIn;this.abOn=false;
-    if(wow&&this.airT>3&&this.autobrake>0&&this.gs>3&&this.lever[0]<.1&&!this.abOff){const want=[0,1.22,1.52,2.19,4.2][this.autobrake],now=-(this.ax||0);this.abI=clamp((this.abI||0)+(want-now)*dt*.35,0,1);if(!b){b=this.abI;this.abOn=true}else if(b>.25){this.abOff=true;this.abI=0;this.ev('note',{id:'aboff'})}}else this.abI=0;
+    if(wow&&this.airT>3&&this.autobrake>0&&this.gs>.2&&this.lever[0]<.1&&!this.abOff){const want=[0,1.22,1.52,2.19,4.2][this.autobrake],now=-(this.ax||0);this.abI=clamp((this.abI||0)+(want-now)*dt*.35,0,1);if(!b){b=this.abI;this.abOn=true}else if(b>.25){this.abOff=true;this.abI=0;this.ev('note',{id:'aboff'})}}else this.abI=0;
     if(this.autobrake===-1&&wow&&this.rto){b=1}if(this.autobrake===-1&&wow&&this.gs*KN>90&&this.lever[0]<.05)this.rto=true;if(this.gs<1)this.rto=false;
     if(this.park&&this.lever[0]>.35&&this.assist)this.park=false;if(this.park)b=1;this.brake=b;
     // planned failures
@@ -297,7 +297,7 @@ class Jet{
 class Crew{
   constructor(s,o={}){Object.assign(this,{s,auto:!!o.auto,lesson:s.assist,begin:o.begin||'full',task:null,wait:0,said:{},stage:'',helped:0,did:0})}
   // miles still to fly to the runway, following the drawn route
-  togo(){const s=this.s,g=s.L.route||[],i=s.ilsNow;let k=this.k||0;while(k<g.length){const q=g[k],al=(s.x-q.x)*Math.sin(q.h)-(s.z-q.z)*Math.cos(q.h);if(al<0||Math.hypot(s.x-q.x,s.z-q.z)>900)break;k++}this.k=k;if(k>=g.length)return i?Math.max(0,i.dist):0;let d=Math.hypot(g[k].x-s.x,g[k].z-s.z);for(let j=k;j<g.length-1;j++)d+=Math.hypot(g[j+1].x-g[j].x,g[j+1].z-g[j].z);const e=g[g.length-1],n=s.nav;return(d*U+Math.max(0,(n.tx-e.x*U)*n.fx+(n.tz-e.z*U)*n.fz))/NM}
+  togo(){const s=this.s,g=s.L.route||[],i=s.ilsNow;let k=this.k||0;while(k<g.length){const q=g[k],al=(s.x-q.x)*Math.sin(q.h)-(s.z-q.z)*Math.cos(q.h);if(al<0||Math.hypot(s.x-q.x,s.z-q.z)>(this.round?2000:900))break;k++}this.k=k;if(k>=g.length)return i?Math.max(0,i.dist):0;let d=Math.hypot(g[k].x-s.x,g[k].z-s.z);for(let j=k;j<g.length-1;j++)d+=Math.hypot(g[j+1].x-g[j].x,g[j+1].z-g[j].z);const e=g[g.length-1],n=s.nav;return(d*U+Math.max(0,(n.tx-e.x*U)*n.fx+(n.tz-e.z*U)*n.fz))/NM}
   plan(){ // the target for speed, flaps and wheels at this point of the flight
     const s=this.s,S=s.speeds,d=this.togo(),up=s.airT>0,g=(s.L.route||[])[this.k],fin=!g||g.leg==='final',base=g&&(g.leg==='base');
     if(s.ground&&s.phase==='roll')return{spd:Math.round(S.v2+10),flap:3,gear:1,d};
@@ -305,13 +305,26 @@ class Crew{
     const short=this.begin==='circuit';
     if(d<4.6&&(fin||base))return{spd:Math.round(S.ref30+5),flap:7,gear:1,d};if(d<6.4&&(fin||base||short&&d<6))return{spd:Math.round(S.f15),flap:5,gear:1,d};if(d<8.2||short&&s.alt-s.nav.elev*1>400)return{spd:Math.round(S.f5+4),flap:3,gear:s.gearSel&&s.airT>30&&d<6.4?1:0,d};if(d<10.5)return{spd:Math.round(S.f1),flap:s.airT>100?1:Math.min(s.flapSel,3),gear:0,d};
     if(s.ralt<(short?500:900))return{spd:Math.round(S.v2+15),flap:3,gear:0,d};return{spd:Math.round(S.up+5),flap:s.ias>S.f1-4?0:s.ias>S.f5-4?1:3,gear:0,d}}
+  // past the runway, or beside it with no room left to line up
+  missed(){const s=this.s,i=s.ilsNow,g=(s.L.route||[])[this.k];if(!i||s.ground||s.phase==='rollout'||g&&g.leg!=='final')return false;return i.al>200&&s.ralt>150||i.al>s.nav.rw.len*U||i.al>-2*NM&&s.ralt>300&&(Math.abs(i.la)>700||Math.abs(angDiff(s.track,s.nav.h))>70*DEG||i.h>i.d*Math.tan(3*DEG)+450)}
+  // draw a new path from here: round the airfield on the side with the lower ground, and back in to land
+  rejoin(){
+    const s=this.s,L=s.L,r=s.nav.rw,i=s.ilsNow,g=[],R=1.3*NM/U,al=(s.x-r.x)*r.fx+(s.z-r.z)*r.fz,x0=-r.len/2-4.4*NM/U,x1=Math.max(r.len/2+1.9*NM/U,al+.6*NM/U),at=(a,l,y)=>({x:r.x+r.fx*a+r.rx*l,z:r.z+r.fz*a+r.rz*l,y}),P=r.elev+2000/FT/U,push=(a,l,h,leg,y=P)=>{const q=at(a,l,y);if(leg!=='final')q.y=Math.max(q.y,L.peak(q.x,q.z,500)+70);g.push(Object.assign(q,{h,leg,r:50}))};
+    if(!(al<x0-1.5*NM/U)){
+      const top=k=>{let m=0;for(let j=0;j<=8;j++){const q=at(lerp(x1,x0,j/8),k*2*R);m=Math.max(m,L.peak(q.x,q.z,500))}return m},side=top(1)<top(-1)-40?1:-1;
+      for(let d=0;d<=180;d+=30){const t=d*DEG;push(x1+Math.sin(t)*R,side*(1-Math.cos(t))*R,r.h+side*t,'turn')}
+      const n=Math.max(2,Math.round((x1-x0)*U/NM/2.5));for(let j=1;j<n;j++)push(lerp(x1,x0,j/n),side*2*R,r.h+Math.PI,'downwind');
+      for(let d=0;d<180;d+=30){const t=d*DEG;push(x0-Math.sin(t)*R,side*(1+Math.cos(t))*R,r.h+Math.PI+side*t,'base')}}
+    for(const nm of[4.1,3,2,1.1,.5])push(-(r.len/2-145)-nm*NM/U,0,r.h,'final',r.elev+(nm*NM*Math.tan(3*DEG)+AC.gearH)/U);
+    L.route=g;this.k=0;this.round=(this.round||0)+1;s.lat='HDG';s.ver='VS';s.locArm=s.gsArm=false;s.land3=0;s.ev('round')}
   steer(){ // where the route goes, for the autopilot
+    if(this.missed()||this.s.ver==='GA'&&this.s.toga&&!this.s.ground)this.rejoin();
     const s=this.s,g=(s.L.route||[])[this.k],m=s.mcp;if(s.ground)return;
     if(!g||g.leg==='final'&&s.ilsNow&&Math.abs(s.ilsNow.la)<900){if(s.lat!=='LOC'&&!s.locArm){s.locArm=true}if(s.ver!=='GS'&&!s.gsArm)s.gsArm=true}
     if(s.lat!=='LOC'&&g){s.lat='HDG';const R=s.L.route,o=this.k?R[this.k-1]:null;let b; // aim at a point a little way ahead along the route
       if(o){const dx=g.x-o.x,dz=g.z-o.z,l=Math.hypot(dx,dz)||1;let a=((s.x-o.x)*dx+(s.z-o.z)*dz)/l+520,j=this.k,p=o,q=g,len=l;while(a>len&&R[j+1]){a-=len;p=R[j];q=R[++j];len=Math.hypot(q.x-p.x,q.z-p.z)||1}b=Math.atan2(lerp(p.x,q.x,a/len)-s.x,-(lerp(p.z,q.z,a/len)-s.z))}else b=Math.atan2(g.x-s.x,-(g.z-s.z));
       m.hdg=((b-angDiff(s.track,s.h))/DEG+360)%360}
-    if(s.ver!=='GS'&&s.ver!=='TO'&&g){const ty=g.y*U,D=Math.max(150,Math.hypot(g.x-s.x,g.z-s.z)*U),vs=clamp((ty-s.p[1])/D*s.gs*FT*60,-1500,s.ias<s.speeds.v2+8&&s.flapPos<4?600:2600);s.ver='VS';m.vs=vs;m.alt=vs>0?s.alt+3000:Math.max(0,s.alt-3000)}}
+    if(s.ver!=='GS'&&s.ver!=='TO'&&g){const ty=g.y*U,D=Math.max(150,Math.hypot(g.x-s.x,g.z-s.z)*U),vs=clamp((ty-s.p[1])/D*s.gs*FT*60,-1500,s.ias<s.speeds.v2+8&&s.flapPos<4?600:2600);s.ver='VS';let hi=0;if(this.round&&!this.k)for(let j=1;j<=7;j++)hi=Math.max(hi,s.L.peak(s.x+Math.sin(s.track)*j*550,s.z-Math.cos(s.track)*j*550,260));m.vs=this.round&&!this.k&&hi*U+140>s.p[1]?2600:vs;m.alt=m.vs>0?s.alt+3000:Math.max(0,s.alt-3000)}}
   step(dt){
     const s=this.s;if(s.over)return;if(this.begin==='basics'){this.task=null;this.next=null;this.d=99;s.mcp.spd=Math.round(s.speeds.up+5);if(!s.at&&s.ralt>200)s.setAT(true);if(this.auto&&s.ap&&s.ver==='VS'&&Math.abs(s.mcp.vs)<100){s.ver='ALT';s.altHold=s.alt}return}const p=this.p=this.plan();this.d=p.d;
     if(this.auto){
@@ -319,6 +332,7 @@ class Crew{
       if(!s.ground&&s.ralt>60&&!s.ap){s.L.loose=true;s.engage(true)}
       if(s.ap&&s.ralt>400&&(s.ver==='TO'||s.ver===''))s.ver='VS';
       if(s.ground&&s.phase==='roll'&&s.toga&&s.ias>=s.speeds.vr-1){s.land3=0}
+      if(this.round&&!s.ground&&s.atm==='N1'&&s.vsFpm>300&&s.ias>s.speeds.v2+12){s.atm='SPD';s.mcp.spd=Math.round(s.ias)}
       if(s.ap)this.steer()}
     if(this.auto||this.lesson){
       let want=!s.ground||s.phase==='roll'?p.spd:s.mcp.spd;if(!s.ground)want=Math.max(want,Math.round(manoeuvre(s.mass,AC.flaps[Math.min(s.flapSel,Math.ceil(s.flapPos))])-(s.flapSel>=5?0:4)));if(s.atm!=='N1'&&s.atm!=='RETARD'||s.ralt>900)s.mcp.spd+=clamp(want-s.mcp.spd,-dt*6,dt*6);
@@ -327,6 +341,7 @@ class Crew{
       const SQ=[0,1,3,5,7],nf=s.flapSel<p.flap?SQ.find(q=>q>s.flapSel):s.flapSel>p.flap?[...SQ].reverse().find(q=>q<s.flapSel):null,ok=nf!=null&&(nf<s.flapSel?s.ias>manoeuvre(s.mass,AC.flaps[nf])-12:s.ias<AC.place[nf]-3)&&Math.abs(s.flapPos-s.flapSel)<.6&&!s.ground;
       const gu=!s.ground&&s.gearSel&&!p.gear&&s.vsFpm>200&&s.ralt>40,gd=!s.ground&&!s.gearSel&&p.gear&&s.ias<265;
       const todo=gu?'gearup':gd?'geardown':ok?(nf<s.flapSel?'flapup':'flapdown'):null;
+      if(!s.ground&&s.flapSel>0&&s.ias>AC.place[s.flapSel]-1&&Math.abs(s.flapPos-s.flapSel)<.6&&(!this.relT||s.t-this.relT>3)){this.relT=s.t;s.setFlap([...SQ].reverse().find(q=>q<s.flapSel));this.task=null;s.ev('helped',{what:'flapfast'});return} // too fast for this setting: ease them in before they are damaged
       if(todo!==this.task){this.task=todo;this.wait=0}
       if(todo){this.wait+=dt;const lim=this.auto?1.2:s.ralt<1200&&todo!=='gearup'?9:16;if(this.wait>lim){if(!this.auto){this.helped++;s.ev('helped',{what:todo})}todo==='gearup'?s.setGear(0):todo==='geardown'?s.setGear(1):s.setFlap(nf);this.task=null}}
       this.next=nf}

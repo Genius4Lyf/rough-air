@@ -71,10 +71,10 @@ RA.makeSim=function(X){
   // ---------------------------------------------------------------- hands
   const curve=v=>Math.sign(v)*Math.pow(Math.abs(v),1.4);let mv={x:0,y:0};const ctl={};
   function read(dt){
-    const t=X.touch,g=navigator.getGamepads&&[...navigator.getGamepads()].find(Boolean);let x=(keys.r?1:0)-(keys.l?1:0),y=(keys.u?1:0)-(keys.d?1:0),r=(keys.rr?1:0)-(keys.rl?1:0),k=!!(x||y)||!t.on;if(t.on){x=curve(t.x);y=-curve(t.y);k=false}
+    const t=X.touch,g=navigator.getGamepads&&[...navigator.getGamepads()].find(Boolean);let x=(keys.r?1:0)-(keys.l?1:0),y=(keys.u?1:0)-(keys.d?1:0),r=(keys.rr?1:0)-(keys.rl?1:0),k=!!(x||y)||!t.on;if(t.on){const q=guided()?.65:1;x=curve(t.x)*q;y=-curve(t.y)*q;k=false}
     let brake=keys.brake||holds.brake?1:0,rev=!!(keys.rev||holds.rev);const was=inp.thr;if(keys.t)inp.thr=Math.min(1,inp.thr+dt*.55);if(keys.b)inp.thr=Math.max(0,inp.thr-dt*.55);
-    if(g){const a=v=>Math.abs(v||0)<.1?0:v;if(a(g.axes[0])||a(g.axes[1])){x=a(g.axes[0]);y=-a(g.axes[1]);k=false}if(g.mapping==='standard'){r=r||a(g.axes[2]);const b=i=>g.buttons[i]&&g.buttons[i].value||0;const q=b(7)-b(6);if(q)inp.thr=clamp(inp.thr+q*dt*.7,0,1);if(b(0))brake=1;if(b(1))rev=true;const press=(i,f)=>{if(b(i)>.5){if(!holds['g'+i])f();holds['g'+i]=1}else holds['g'+i]=0};press(3,()=>act('gear'));press(4,()=>act('flap',-1));press(5,()=>act('flap',1));press(2,()=>act('speedbrake'));press(9,()=>X.pause(true));press(8,X.camera)}else{r=r||a(g.axes[2]);if(g.axes.length>3){const q=(1-g.axes[3])/2;if(T0.jy==null)T0.jy=q;if(Math.abs(q-T0.jy)>.02){T0.jy=q;inp.thr=q}}if(g.buttons[0]&&g.buttons[0].pressed)brake=1}}
-    if(back())y=-y;ctl.x=x;ctl.y=y;ctl.r=r;ctl.key=k;ctl.brake=brake;ctl.rev=rev;ctl.trim=(keys.tp?1:0)-(keys.tn?1:0);ctl.pedals=!guided()&&!coarse?false:false;
+    if(g){const dz=g.mapping==='standard'?.1:.04,a=v=>{v=v||0;const m=Math.abs(v);return m<dz?0:Math.sign(v)*(m-dz)/(1-dz)};if(a(g.axes[0])||a(g.axes[1])){x=a(g.axes[0]);y=-a(g.axes[1]);k=false}if(g.mapping==='standard'){r=r||a(g.axes[2]);const b=i=>g.buttons[i]&&g.buttons[i].value||0;const q=b(7)-b(6);if(q)inp.thr=clamp(inp.thr+q*dt*.7,0,1);if(b(0))brake=1;if(b(1))rev=true;const press=(i,f)=>{if(b(i)>.5){if(!holds['g'+i])f();holds['g'+i]=1}else holds['g'+i]=0};press(3,()=>act('gear'));press(4,()=>act('flap',-1));press(5,()=>act('flap',1));press(2,()=>act('speedbrake'));press(9,()=>X.pause(true));press(8,X.camera)}else{r=r||a(g.axes[2]);if(g.axes.length>3){const q=(1-g.axes[3])/2;if(T0.jy==null)T0.jy=q;if(Math.abs(q-T0.jy)>.02){T0.jy=q;inp.thr=q}}if(g.buttons[0]&&g.buttons[0].pressed)brake=1}}
+    if(back())y=-y;ctl.x=x;ctl.y=y;ctl.r=r;ctl.key=k;ctl.brake=brake;ctl.rev=rev;ctl.trim=(keys.tp?1:0)-(keys.tn?1:0);ctl.pedals=false;
     const moved=Math.abs(inp.thr-was)>1e-4||keys.t||keys.b;
     if(guided()){ // beginners: the levers start the take-off, then the automatic throttle looks after speed
       if(s.ground&&s.phase==='roll'&&!s.toga&&inp.thr>.45&&!crew.auto){s.park=false;s.pressTOGA();clack()}ctl.lever=s.at||crew.auto?null:inp.thr;if(s.ground&&s.phase==='rollout')ctl.lever=0;if(s.at||crew.auto)inp.thr=s.lever[0]}
@@ -85,6 +85,7 @@ RA.makeSim=function(X){
   const ndc=e=>[e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2];
   function pdown(e){ // returns true when the pointer is ours, false to let the flying stick have it
     if(e.target.closest('button,.scr,#kb,a'))return true;const t=e.pointerType!=='mouse',r=$('th').getBoundingClientRect();if(t&&r.width&&e.clientX>r.left-20&&e.clientY>r.top-26)return false;
+    const k=$('stick'),kx=parseFloat(k.style.left)||0,ky=parseFloat(k.style.top)||0;if(t&&X.touch.id==null&&Math.hypot(e.clientX-kx,e.clientY-ky)<78)return false; // the stick wins over the screen behind it
     const z=X.view().ck&&pit().pick(...ndc(e));if(t&&!z&&X.touch.id==null&&e.clientX<innerWidth*.46&&e.clientY>innerHeight*.42)return false;
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,z,moved:0,t:performance.now()};return true}
   function pmove(e){if(drag&&e.pointerId===drag.id){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);if(drag.moved>6){const P=pit(),k=1.9/innerHeight/P.look.zoom;if(drag.z&&drag.z.userData.id==='thrust'){inp.thr=clamp(inp.thr-dy/170,0,1);if(s.at&&!guided()){s.at=false;s.atm=''}else if(guided()&&s.phase!=='roll'){}}else P.turn(-dx*k,dy*k)}drag.x=e.clientX;drag.y=e.clientY;return true}
@@ -124,7 +125,9 @@ RA.makeSim=function(X){
     if(t==='flapup')return[n?'Flaps '+n:'Flaps up','We’re fast enough now. '+K('Press V to bring the flaps in.','Bring the flaps in.'),'flap',n?'Flaps '+n:'Flaps up',()=>act('flap',-1)];
     if(t==='flapdown')return['Flaps '+n,K('Press F.','Lower the flaps.')+' Bigger wings let us fly slower for landing.','flap','Flaps '+n,()=>act('flap',1)];
     if(!g||g.leg==='final'){if(r<70&&s.gearPos>.9)return['Ease back',K(back()?'Tap the down arrow':'Tap the up arrow',back()?'Drag down gently':'Drag up gently')+' and let it settle onto the runway.',null];if(r<450)return['Small moves only','Aim for the wide white blocks. Keep the runway in the middle of the window.',null];
-      const i=s.ilsNow,off=i&&Math.abs(i.loc)>1.2,hi=i&&i.gsOk&&Math.abs(i.gs)>.7;return[(d<1.5?'Nearly there':d.toFixed(0)+' miles to run'),off?`The runway is to your ${i.la>0?'left':'right'}. Turn gently towards it.`:hi?(i.gs>0?'We’re a little high. Lower the nose slightly.':'We’re a little low. Raise the nose slightly.'):'Fly through the rings to the runway. Two white and two red lights beside it mean the height is right.',null]}
+      if(s.ilsNow&&s.ilsNow.al>1200&&s.ralt>120)return['We’ve missed the runway','No harm done, it happens to everyone. '+K('Press E','Tap below')+' and I’ll bring us round for another go.',null,'Bring us round',handOver];
+      const i=s.ilsNow,off=i&&Math.abs(i.loc)>1.2,hi=i&&i.gsOk&&Math.abs(i.gs)>.7;return[(d<1.5?'Nearly there':d.toFixed(0)+' miles to run'),off?`The runway is to your ${i.la>0?'left':'right'}. Turn gently towards it.`:hi?(i.gs>0?'We’re a little high. Lower the nose slightly.':'We’re a little low. Raise the nose slightly.'):(s.next<s.L.gates.length?'Fly through the rings to the runway.':'Keep the runway in the middle of the window.')+' Two white and two red lights beside it mean the height is right.',null]}
+    if(crew.round)return['Yours again','Follow the pink line on the map, or let me finish the turn back to the runway.','nd','Bring us round',handOver];
     if(g.leg==='turn'||g.leg==='base')return['Turn left',K('Hold the left arrow','Drag left')+' to bank through the rings. Let go and the wings level themselves.',null];
     if(crew.p&&crew.p.d<10.5)return['Coming down','Follow the rings down towards the runway. I’m bringing the speed back.',null];
     if(s.ralt<700||s.airT<16)return['Climbing',up()+' to climb and aim for the white ring. Let go to hold your path.',null];
@@ -171,12 +174,12 @@ RA.makeSim=function(X){
   function events(){for(const e of s.events.splice(0)){const v=X.view();
     if(e.type==='gear'){thud();snd.hit(260,3.4,.35);if(crew.auto||guided())snd.say(e.down?'Gear down':'Gear up')}
     if(e.type==='flap'){snd.hit(700,1.6,.08);if(crew.auto||guided())snd.say(e.flap?'Flaps '+e.flap:'Flaps up')}
-    if(e.type==='helped')say({gearup:'I’ve raised the wheels for you',geardown:'I’ve lowered the wheels for you',flapup:'I’ve brought the flaps in for you',flapdown:'I’ve lowered the flaps for you'}[e.what],2.6);
+    if(e.type==='helped')say({gearup:'I’ve raised the wheels for you',geardown:'I’ve lowered the wheels for you',flapup:'I’ve brought the flaps in for you',flapfast:'A little fast for these flaps, so I’ve brought them in one step',flapdown:'I’ve lowered the flaps for you'}[e.what],2.6);
     if(e.type==='ap'&&!e.on&&!guided())for(let i=0;i<3;i++)snd.tone(i%2?620:830,.16,.12,'square',i*.17);if(e.type==='ap')clack();
     if(e.type==='apoff')say('Autopilot off. You have control.',2.5);
     if(e.type==='note')say({gearlock:'The wheels stay down on the ground',apearly:'Autopilot works from 400 feet up',aboff:'Automatic brakes off, you have the brakes',edge:'Nothing out here but sea and sky. Turn back towards the runway.'}[e.id],3);
     if(e.type==='engfail'){T0.ef=s.t;snd.hit(300,1.8,.7);for(let i=0;i<5;i++)snd.tone(i%2?660:880,.2,.12,'square',.2+i*.22);say(s.eng.every(q=>!q.run)?'Both engines are out. Keep the speed at 210 and pick somewhere to land.':`Engine ${e.i+1} has failed. ${s.ground?'Past V1, so keep going. ':''}Hold it straight with ${e.i?'left':'right'} rudder.`,6)}
-    if(e.type==='goaround')say('Going around',2.5,true);
+    if(e.type==='goaround')say('Going around',2.5,true);if(e.type==='round')say('I’m taking us round for another approach',4);
     if(e.type==='bolt'){const k=clamp(1.2-e.d/3000,.1,1);v.bolt(e.i,k);snd.hit(1600,2.6*k+.8,1.1*k,Math.min(6,e.d*2/340));}
     if(e.type==='touch'){snd.hit(3200,.3,.5);snd.hit(900,.5,Math.min(1.2,.25+e.fpm/700));X.photo()}if(e.type==='bounce')snd.hit(900,.4,.5);
     if(e.type==='scrape'){snd.hit(1500,1.8,1);say({tail:'Tail strike',engine:'An engine touched the ground',belly:'We’re on the belly',gearup:'The wheels are not down',body:'Something touched the ground'}[e.what]||'Something touched the ground',3)}
