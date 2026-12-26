@@ -73,26 +73,27 @@ const PLANES=[
 ];
 
 // ---------------------------------------------------------------- world heights + course
-const SIZE=14336,N=512,CELL=SIZE/N,HALF=SIZE/2;
+const N=512;
 function buildLand(st){
+  const SIZE=st.size||14336,CELL=SIZE/N,HALF=SIZE/2; // the simulator asks for a bigger map
   const L={st,SIZE,N,CELL,HALF},r=rng(st.seed*7+3),nz=makeNoise(st.seed+101);
   const zs=st.len/2;
-  const mk=(x,z,h,len,elev)=>{const o={x,z,h,len,wid:38,elev,fx:Math.sin(h),fz:-Math.cos(h)};o.rx=-o.fz;o.rz=o.fx;return o};
+  const mk=(x,z,h,len,elev)=>{const o={x,z,h,len,wid:st.rwWid||38,elev,fx:Math.sin(h),fz:-Math.cos(h)};o.rx=-o.fz;o.rz=o.fx;return o};
   const el={lagoon:5,savanna:62,plateau:120,islands:6,kili:70,cape:7}[st.terrain];
   const elD={plateau:190,kili:80}[st.terrain]||el;
-  L.start=mk(0,zs,0,700,el);L.dest=mk(st.dhx,-zs,st.dhd,1000,elD);
+  L.start=mk(0,zs,0,st.rwLen||700,el);L.dest=mk(st.dhx,-zs,st.dhd,st.rwLen||1000,elD);
   L.rw=(w,x,z)=>{const dx=x-w.x,dz=z-w.z;return[dx*w.fx+dz*w.fz,dx*w.rx+dz*w.rz]};
   // landmarks
   const domes=[];if(st.terrain==='savanna'||st.terrain==='plateau')for(let i=0;i<26;i++){
     const z=(r()-.5)*(st.len+3000),x=(r()<.5?-1:1)*(260+r()*2300);domes.push([x,z,70+r()*150,st.terrain==='savanna'?50+r()*110:60+r()*140])}
-  const kz=0,sadd=st.terrain==='kili'?560:0;
+  const kz=0,kx=st.sim?2600:0,sadd=st.terrain==='kili'?(st.sim?120:560):0; // kx: the simulator's longer glide path needs a wider pass
   const f={
     lagoon:(x,z)=>{const a=nz.fbm(x/2300,z/2300,4),b=nz.fbm(x/420,z/420,4);return a*46+b*9+2-26*smooth(.28,.02,Math.abs(nz(x/3100+9,z/2600)))},
     savanna:(x,z)=>62+nz.fbm(x/1500,z/1500,5)*34,
     plateau:(x,z)=>{const up=smooth(st.len*.35,-st.len*.3,z);return 110+up*85+nz.fbm(x/1300,z/1300,6)*(70+60*up)+Math.pow(nz.ridge(x/2600,z/2600,5),3)*150*smooth(300,1700,Math.abs(x))},
     islands:(x,z)=>{const a=nz.fbm(x/1900,z/1900,5);const isl=smooth(3200,900,Math.hypot((x-L.dest.x)*.8,(z-L.dest.z)));const m=smooth(2600,900,Math.hypot(x*.5,z-L.start.z-600));return -17+a*30+isl*21+m*21+nz.fbm(x/300,z/300,3)*4},
     kili:(x,z)=>{let h=68+nz.fbm(x/1700,z/1700,5)*34;const cone=(cx,cz,rad,top,p)=>{const d=Math.hypot(x-cx,z-cz)/rad;return d<1?Math.pow(1-d,p)*top:0};
-      const rg=nz.ridge(x/900,z/900,6)-.5,d1=cone(-2700,kz-200,4300,2500,1.55),d2=cone(2500,kz+300,3300,1500,1.45);
+      const rg=nz.ridge(x/900,z/900,6)-.5,d1=cone(-2700-kx,kz-200,4300,2500,1.55),d2=cone(2500+kx,kz+300,3300,1500,1.45);
       const s=sadd*Math.exp(-((z-kz)**2)/(2*950**2))*smooth(5200,2600,Math.abs(x));
       const b=Math.max(d1,d2,s);h+=b+(b>40?rg*Math.min(300,b*.42)*smooth(150,1100,Math.abs(x)):0);return h},
     cape:(x,z)=>{const coast=x+500*nz(z/2600,3.3)-150-900*smooth(1200,-2600,z)*-1;let h=smooth(-300,1300,coast+nz.fbm(x/500,z/500,4)*420)*46-20+nz.fbm(x/600,z/600,5)*14;

@@ -2,6 +2,17 @@
 
 A cinematic airliner game that runs in the browser, on desktop and phone. Fly passenger jets across Africa through lightning, harmattan dust, ice, waterspouts and engine failure, then get graded on the landing.
 
+## The flight simulator
+
+**Flight simulator** on the menu puts you in the left-hand seat of the Kite 220, which flies like a Boeing 737-800. It is a game and is not approved for pilot training.
+
+- **New to flying:** a co-pilot says what to do next, lights up the control to use, holds the plane steady when you let go, and can take over at any time. It starts with a short first lesson.
+- **Pilot:** raw controls with trim, flaps, speed brakes, rudder, autobrake, autopilot, autothrottle, ILS approaches, take-off and landing speeds by weight, engine failures and wind.
+- **Pause** has an instructor panel: go back to 8 or 4 miles out, change the wind, or fail an engine.
+- After landing you get your touchdown figures and your approach drawn against the ideal path.
+
+Press **K** in flight for every key. The career and the daily storm keep their own flight model, so scores and the world board are unchanged. Every flight now starts in the pilot's seat; Settings can change that.
+
 ## Play it locally
 
 There is no build step. Serve the folder and open it:
@@ -50,7 +61,10 @@ The tables are created on first use. Without a database the game still plays, an
 |---|---|
 | `index.html` | Every screen and its styling |
 | `sim.js` | Routes, weather, terrain heights, flight physics, scoring, autopilot. No graphics |
-| `world.js` | Everything drawn in 3D: aircraft, cockpit, land, sea, sky, storms, film effects |
+| `jet.js` | The simulator's flight model, autopilot, co-pilot, places and weather. No graphics |
+| `world.js` | Everything drawn in 3D outside: aircraft, land, sea, sky, storms, film effects |
+| `cockpit.js` | The flight deck: windows, panels, live screens, moving controls |
+| `flightdeck.js` | The simulator's setup screen, controls, lessons, call-outs, warnings and debrief |
 | `game.js` | Menus, controls, sound, cameras, saving, daily storm, challenge codes |
 | `api/` | Sign-in, saved progress and the world board |
 | `art/` | Loading-screen pictures, rendered by the game itself |
@@ -60,6 +74,7 @@ The tables are created on first use. Without a database the game still plays, an
 - **Share banner:** replace `share.jpg` (1200 by 630, under about 300 KB). If the site's address changes, update the `og:` and `twitter:` lines at the top of `index.html`.
 - **Routes and weather:** edit `STAGES` in `sim.js`.
 - **Aircraft handling and unlocks:** edit `PLANES` in `sim.js`. Their shapes and colours are in `SHAPE` in `world.js`.
+- **Simulator places, weather and flights:** edit `PLACES`, `WEATHER` and `BEGIN` in `jet.js`. The aircraft's numbers are in `AC` at the top.
 - **Light and mood of each weather type:** edit `LOOKS` in `world.js`.
 
 ## Good to know
