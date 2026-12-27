@@ -24,7 +24,7 @@ def cached(name,f):
         q=f();pq.write_table(q,p)
     return pq.read_table(p)
 def main(pid):
-    P=PL[pid];lat0,lon0=P['centre'];SIZE=P.get('size',28672);HALF=SIZE/2;M=SIZE*U
+    P=PL[pid];lat0,lon0=P['centre'];SIZE=P.get('size',28672);HALF=SIZE/2;M=SIZE*U;CU=2 if SIZE<=32000 else 1.5 # road and house positions are kept as 16-bit steps of 1/CU
     from pygeomag import GeoMag
     var=GeoMag().calculate(glat=lat0,glon=lon0,alt=0,time=2026.9).d;V=math.radians(var);cv,sv=math.cos(V),math.sin(V)
     a=6378137.;e2=.00669437999014;s=math.sin(math.radians(lat0));w=math.sqrt(1-e2*s*s);ky=math.radians(1)*a*(1-e2)/w**3;kx=math.radians(1)*a/w*math.cos(math.radians(lat0))
@@ -104,7 +104,7 @@ def main(pid):
             u=P.get('trust',{}).get(name,'osm');A3,B3=(A2,B2) if u=='osm' else (A,B);mid=(A3+B3)/2;h=math.radians(hd(A3,B3))
             RW.append(dict(ap=ap['icao'],id=name.split('/'),x=round(mid[0],2),z=round(mid[1],2),h=round(h,5),len=round(L/U,1),wid=round(W_/U,1),elev=round(el/U,2)))
     # ---- ground: DEM, shore, then level ground along each runway
-    F=P.get('floor',1.0);G=np.maximum(D/U,F);G=np.where(S>0,np.minimum(G,F*.35+S/U*.028),0);G=np.where(S<=0,np.maximum(S/U*.05,-9),G)
+    F=P.get('floor',1.0);G=np.maximum(D/U,F);G=np.where(S>0,np.minimum(G,F*.35+S/U*P.get('shore',.028)),0);G=np.where(S<=0,np.maximum(S/U*.05,-9),G)
     for r in RW:
         fx,fz=math.sin(r['h']),-math.cos(r['h']);dx,dz=X-r['x'],Z-r['z'];al=dx*fx+dz*fz;lt=dx*-fz+dz*fx
         q=np.hypot(np.maximum(np.abs(al)-(r['len']/2+90),0),np.maximum(np.abs(lt)-70,0));t=np.clip(q/P.get('blend',330),0,1);t=t*t*(3-2*t);G=(r['elev']-.12)*(1-t)+G*t if P.get('blend')!=0 else G
@@ -135,7 +135,7 @@ def main(pid):
         g=shapely.line_merge(shapely.unary_union(gs)).simplify(3 if k_>3 else 5).intersection(WORLD)
         for l in([g] if g.geom_type=='LineString' else getattr(g,'geoms',[])):
             if l.geom_type!='LineString' or l.length<(60 if k_<4 else 25):continue
-            cc=np.round(np.asarray(l.coords)*2).astype(int);rd.append((k_|(8 if br else 0),len(cc)));rp.append(cc)
+            cc=np.round(np.asarray(l.coords)*CU).astype(int);rd.append((k_|(8 if br else 0),len(cc)));rp.append(cc)
     print('  roads',len(rd),'points',sum(n for _,n in rd))
     # ---- buildings: real footprints near the airfields, then the big and the tall ones further out
     near_=[]
@@ -166,7 +166,7 @@ def main(pid):
         p=np.asarray(r.exterior.coords);e1,e2=p[1]-p[0],p[2]-p[1];a_,b_=np.hypot(*e1),np.hypot(*e2)
         if min(a_,b_)<.5:return
         f_=math.sqrt(min(3.2,max(.5,A_/max(a_*b_,.1))));an=math.atan2(e1[1],e1[0])%math.pi;c_=r.centroid
-        BL.append((round((c_.x if cx is None else cx)*2),round((c_.y if cz is None else cz)*2),min(255,max(3,round(a_*f_*2))),min(255,max(3,round(b_*f_*2))),round(an/math.pi*255),min(255,max(3,round(h/U*2)))))
+        BL.append((round((c_.x if cx is None else cx)*CU),round((c_.y if cz is None else cz)*CU),min(255,max(3,round(a_*f_*2))),min(255,max(3,round(b_*f_*2))),round(an/math.pi*255),min(255,max(3,round(h/U*2)))))
     rnd=np.random.RandomState(7)
     for (i,j),o in cells.items():put(o[1],o[5] or 3.6+rnd.rand()**1.6*8.5,o[0],o[2]/o[0],o[3]/o[0])
     for g,h,A_ in big:put(g,h or (7+rnd.rand()*6 if A_>500 else 6+rnd.rand()*9),A_)
@@ -175,7 +175,7 @@ def main(pid):
     sel=far&((hh>=16)|(ar>P.get('bigfar',2600))&(dA<7500));idx=np.nonzero(sel)[0]
     if len(idx)>P.get('maxfar',2600):idx=idx[np.argsort(-(hh[idx]*60+np.minimum(ar[idx],9000)/ (1+dA[idx]/3000)))[:P.get('maxfar',2600)]]
     for j in idx:
-        h=hh[j] or 8+rnd.rand()*5;BL.append((round(c[j,0]*2),round(c[j,1]*2),min(255,max(3,round(wd[j]*.86))),min(255,max(3,round(dp[j]*.86))),0,min(255,max(3,round(h)))))
+        h=hh[j] or 8+rnd.rand()*5;BL.append((round(c[j,0]*CU),round(c[j,1]*CU),min(255,max(3,round(wd[j]*.86))),min(255,max(3,round(dp[j]*.86))),0,min(255,max(3,round(h)))))
     print('  buildings near',n1,'far',len(BL)-n1,'airport',len(feat))
     # ---- airport paint: taxiways, aprons, stands
     tw=[]
@@ -190,7 +190,7 @@ def main(pid):
             if g.area>200:aps.append(dict(n='',p=np.round(np.asarray(g.simplify(.8).exterior.coords)[:-1]*2).astype(int)))
     gates=[dict(r=dict(r['source_tags'] or []).get('ref',''),p=np.round(np.asarray(r['g'].centroid.coords)*2).astype(int)) for r in INF if r['class'] in('airport_gate','parking_position') and r['g'].distance(AF)<200]
     J=lambda L:[{**o,'p':[int(v) for v in np.asarray(o['p']).ravel()]} for o in L]
-    head=dict(id=pid,size=SIZE,n=N,q=q,mk=MK,var=round(var,2),centre=[lat0,lon0],runways=RW,taxiways=J(tw),aprons=J(aps),gates=J(gates),halls=J(feat),roads=[len(rd),int(sum(n for _,n in rd))],buildings=len(BL),near=n1,far=dict(n=FN,size=SIZE*3,q=2),release=ov.REL)
+    head=dict(id=pid,cu=CU,size=SIZE,n=N,q=q,mk=MK,var=round(var,2),centre=[lat0,lon0],runways=RW,taxiways=J(tw),aprons=J(aps),gates=J(gates),halls=J(feat),roads=[len(rd),int(sum(n for _,n in rd))],buildings=len(BL),near=n1,far=dict(n=FN,size=SIZE*3,q=2),release=ov.REL)
     d=np.diff(Hq,axis=1,prepend=0).astype('<i2');d0=d.view('u1').reshape(-1,2);rpts=np.concatenate(rp).astype('<i4');rdl=rpts.copy();o=0
     for _,n in rd:rdl[o+1:o+n]=np.diff(rpts[o:o+n],axis=0);o+=n
     # road steps can be long, so they are kept in full

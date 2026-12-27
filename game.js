@@ -241,7 +241,7 @@ const REC=['x','y','z','h','pitch','bank','v','thr','vx','vy','vz','gearPos','fl
 function frame(dt,ms){if(!sim||!ready||paused||cur_==='load'&&mode!=='brief')return;let s=sim;
   if(ms&&S.q===0){avg+=(clamp(ms,4,80)-avg)*.04;good=avg<19?good+ms/1000:0;const set=n=>{step=n;cnt=good=0;avg=18;try{localStorage.setItem(GFX,step+1)}catch(e){}quality()};
     if(++cnt>90&&avg>24&&step<STEPS.length-1&&!held){flat=was_&&avg>was_*.93?flat+1:0;was_=avg;if(flat>1){held=true;best=0;set(1)}else{best=step+1;set(step+(avg>45&&step<STEPS.length-2?2:1))}}else if(good>14&&step>best)set(step-1)}
-  let orb=null;const por=view.cam.aspect<.9;
+  view.fade=0;let orb=null;const por=view.cam.aspect<.9;
   if(mode==='fly'&&isSim()){const c=SIM.read(dt);acc=Math.min(acc+dt,.1);while(acc>=RA.STEP&&!s.over){acc-=RA.STEP;for(const k of POSE)pv[k]=s[k];pv.h=s.h;SIM.step(RA.STEP)}const a=s.over?1:acc/RA.STEP;for(const k of POSE)vis[k]=lerp(pv[k],s[k],a);vis.h=pv.h+RA.angDiff(s.h,pv.h)*a;SIM.frame(dt);
     if(s.ralt<350&&s.airT>8){const q={rt:rec.length?rec[rec.length-1].rt+dt:0};for(const k of REC)q[k]=vis[k];rec.push(q);while(rec.length&&q.rt-rec[0].rt>30)rec.shift()}s=vis}
   else   if(mode==='fly'){readInput(dt);if(intro>0){inp.x=inp.y=0;inp.thr=1;intro-=dt;if(intro<=0){view.shot=null;document.body.classList.remove('bars','cine');$('t3').classList.remove('on');view.init=0}}

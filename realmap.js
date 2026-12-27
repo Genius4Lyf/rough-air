@@ -9,8 +9,8 @@ async function fetchMap(id){
 function unpack(b){
   const n=new DataView(b).getUint32(0,true),m=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)).trim());let o=4+n;const take=k=>{const a=new Uint8Array(b,o,k);o+=k;return a},i16=k=>{const a=take(k*2),q=new Int16Array(k),d=new DataView(a.buffer,a.byteOffset);for(let i=0;i<k;i++)q[i]=d.getInt16(i*2,true);return q};
   const N=m.n,c=(N+1)*(N+1),lo=take(c),hi=take(c),H=m.H=new Float32Array(c);for(let j=0,k=0;j<=N;j++){let a=0;for(let i=0;i<=N;i++,k++){a=(a+(lo[k]|hi[k]<<8))<<16>>16;H[k]=a*m.q}}
-  const S=m.mk*m.mk;m.cover=[take(S),take(S),take(S),take(S)];const[R,P]=m.roads,rh=i16(R*2),rx=i16(P),rz=i16(P);m.lines=[];for(let i=0,k=0;i<R;i++){const cl=rh[i*2]&7,br=rh[i*2]>>3&1,l=rh[i*2+1],p=[];let x=0,z=0;for(let j=0;j<l;j++,k++){x+=rx[k];z+=rz[k];p.push([x/2,z/2])}m.lines.push({cl,br,p})}
-  const B=m.buildings,bx=i16(B),bz=i16(B),w=take(B),d=take(B),an=take(B),h=take(B);m.houses={n:B,x:bx,z:bz,w,d,an,h};
+  const S=m.mk*m.mk;m.cover=[take(S),take(S),take(S),take(S)];const[R,P]=m.roads,rh=i16(R*2),rx=i16(P),rz=i16(P);m.lines=[];for(let i=0,k=0;i<R;i++){const cl=rh[i*2]&7,br=rh[i*2]>>3&1,l=rh[i*2+1],p=[];let x=0,z=0;for(let j=0;j<l;j++,k++){x+=rx[k];z+=rz[k];p.push([x/m.cu,z/m.cu])}m.lines.push({cl,br,p})}
+  const B=m.buildings,bx=i16(B),bz=i16(B),w=take(B),d=take(B),an=take(B),h=take(B);m.houses={n:B,x:Float32Array.from(bx,v=>v*2/m.cu),z:Float32Array.from(bz,v=>v*2/m.cu),w,d,an,h};
   {const n=m.far.n+1,lo=take(n*n),hi=take(n*n),F=m.far.H=new Float32Array(n*n);for(let j=0,k=0;j<n;j++){let a=0;for(let i=0;i<n;i++,k++){a=(a+(lo[k]|hi[k]<<8))<<16>>16;F[k]=a*m.far.q}}}return m}
 const getMap=id=>maps[id]||(maps[id]=fetchMap(id).catch(e=>{delete maps[id];throw e}));
 
@@ -20,7 +20,7 @@ function landFrom(st,m){
   const SIZE=m.size,N=m.n,CELL=SIZE/N,HALF=SIZE/2,H=m.H,r=rng(st.seed*7+3),L={st,SIZE,N,CELL,HALF,H,Q:N/64,real:m};
   const mk=(q,end)=>{const h=q.h+(end?Math.PI:0),o={x:q.x,z:q.z,h:(h+TAU)%TAU,len:q.len,wid:q.wid,elev:q.elev,ids:end?[q.id[1],q.id[0]]:q.id,ap:q.ap};o.fx=Math.sin(h);o.fz=-Math.cos(h);o.rx=-o.fz;o.rz=o.fx;return o};
   const find=([ap,id])=>{const q=m.runways.find(q=>q.ap===ap&&q.id.includes(id));return mk(q,q.id.indexOf(id))};L.start=find(st.rwy[0]);L.dest=find(st.rwy[1]);
-  L.strips=m.runways.map(q=>{for(const w of[L.start,L.dest])if(w.x===q.x&&w.z===q.z)return w;return mk(q,0)});
+  L.strips=m.runways.map(q=>{for(const w of[L.dest,L.start])if(w.x===q.x&&w.z===q.z)return w;return mk(q,0)});
   L.rw=(w,x,z)=>{const dx=x-w.x,dz=z-w.z;return[dx*w.fx+dz*w.fz,dx*w.rx+dz*w.rz]};
   L.height=(x,z)=>{const u=clamp((x+HALF)/CELL,0,N-.001),v=clamp((z+HALF)/CELL,0,N-.001),i=u|0,j=v|0,a=u-i,b=v-j,k=j*(N+1)+i;return(H[k]*(1-a)+H[k+1]*a)*(1-b)+(H[k+N+1]*(1-a)+H[k+N+2]*a)*b};
   L.ground=(x,z)=>Math.max(0,L.height(x,z));L.peak=(x,z,rad)=>{let q=0;for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)q=Math.max(q,L.height(x+i*rad/3,z+j*rad/3));return q};
@@ -53,9 +53,12 @@ V.realMask=function(L){const m=L.real,S=this.mk.S,d=this.mk.d,e=this.mk2data=new
 // the country goes on past the edge of the map from a much coarser survey, so the hills beyond it still stand on the horizon
 V.realEdge=function(W,L,mat){const{H,N,CELL,HALF}=L,f=L.real.far,n=f.n,n1=n+1,F=f.H,s=f.size/n,h0=f.size/2,P=new Float32Array(n1*n1*3),I=[];
   for(let j=0,k=0;j<n1;j++)for(let i=0;i<n1;i++,k++){const x=i*s-h0,z=j*s-h0,inn=Math.abs(x)<HALF+1&&Math.abs(z)<HALF+1;P[k*3]=x;P[k*3+1]=inn?Math.max(-9,L.height(x,z)-1.2):F[k];P[k*3+2]=z;if(i<n&&j<n){const cx=x+s/2,cz=z+s/2;if(Math.abs(cx)>HALF||Math.abs(cz)>HALF)I.push(k,k+n1,k+1,k+1,k+n1,k+n1+1)}}
+  const near0=I.length;
   // a skirt hides the join
   const Q=[],q=(a,b)=>{const v=Q.length/3+n1*n1;Q.push(a[0],a[1],a[2],b[0],b[1],b[2],a[0],a[1]-90,a[2],b[0],b[1]-90,b[2]);I.push(v,v+2,v+1,v+1,v+2,v+3,v,v+1,v+2,v+1,v+3,v+2)};const st=8;for(let i=0;i<N;i+=st){const a=i*CELL-HALF,b=(i+st)*CELL-HALF,e=HALF-.5;for(const z of[-e,e]){q([a,L.height(a,z)-.4,z],[b,L.height(b,z)-.4,z]);q([z,L.height(z,a)-.4,a],[z,L.height(z,b)-.4,b])}}
-  const A=new Float32Array(P.length+Q.length);A.set(P);A.set(Q,P.length);const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(A,3));g.setIndex(I);g.computeVertexNormals();const nm=g.attributes.normal;for(let i=n1*n1;i<nm.count;i++)nm.setXYZ(i,0,1,0);const m=new T.Mesh(g,mat);m.frustumCulled=false;W.add(m)};
+  const A=new Float32Array(P.length+Q.length);A.set(P);A.set(Q,P.length);const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(A,3));g.setIndex(I);g.computeVertexNormals();const nm=g.attributes.normal;for(let i=n1*n1;i<nm.count;i++)nm.setXYZ(i,0,1,0);const m=new T.Mesh(g,mat);m.frustumCulled=false;
+  // a machine that struggles gets every second point
+  const J=[];for(let j=0;j<n;j+=2)for(let i=0;i<n;i+=2){const k=j*n1+i,cx=(i+1)*s-h0,cz=(j+1)*s-h0;if(Math.abs(cx)>HALF||Math.abs(cz)>HALF)J.push(k,k+2*n1,k+2,k+2,k+2*n1,k+2*n1+2)}for(let i=near0;i<I.length;i++)J.push(I[i]);m.userData.far=[g.index,new T.BufferAttribute(new Uint32Array(J),1)];W.add(m)};
 // split a shape until its pieces are small enough to lie on the ground
 function drape(L,tris,out,max,lift){const st=[...tris];while(st.length){const[a,b,c]=st.pop(),ab=Math.hypot(a[0]-b[0],a[1]-b[1]),bc=Math.hypot(c[0]-b[0],c[1]-b[1]),ca=Math.hypot(a[0]-c[0],a[1]-c[1]),m=Math.max(ab,bc,ca);
   if(m>max){const h=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2];if(m===ab){const d=h(a,b);st.push([a,d,c],[d,b,c])}else if(m===bc){const d=h(b,c);st.push([a,b,d],[a,d,c])}else{const d=h(c,a);st.push([a,b,d],[d,b,c])}continue}
@@ -92,7 +95,7 @@ V.realScene=async function(W,L,R,wait){
   {const wd=[9,8,6,5,4,2.9,2.4],Z=new Map,key=(x,z)=>(x/3600|0)+','+(z/3600|0),far=(x,z)=>Math.min(Math.hypot(x-ox,z-oz),Math.hypot(x-L.start.x,z-L.start.z));
     const near=(x,z)=>strips.some(w=>{const[a,l]=L.rw(w,x,z);return Math.abs(l)<w.wid/2+14&&Math.abs(a)<w.len/2+120});
     for(const l of m.lines){const w=wd[l.cl]/2;let run=0;for(let i=0;i<l.p.length-1;i++){const a=l.p[i],b=l.p[i+1],D=Math.hypot(b[0]-a[0],b[1]-a[1]);if(!D)continue;const n=Math.ceil(D/(far(a[0],a[1])<4000?26:60)),ux=(b[0]-a[0])/D*w,uz=(b[1]-a[1])/D*w;
-      for(let k=0;k<n;k++){const x0=lerp(a[0],b[0],k/n),z0=lerp(a[1],b[1],k/n),x1=lerp(a[0],b[0],(k+1)/n),z1=lerp(a[1],b[1],(k+1)/n);if(near(x0,z0))continue;let y0=L.height(x0,z0),y1=L.height(x1,z1);const over=y0<.8||y1<.8;if(over&&l.cl===6)continue;if(over&&!l.br&&(y0<.05||y1<.05)&&l.cl>3)continue;const dk=over?4.2:.42;y0=Math.max(y0,0)+(y0<.8?4.2:.42);y1=Math.max(y1,0)+(y1<.8?4.2:.42);
+      for(let k=0;k<n;k++){const x0=lerp(a[0],b[0],k/n),z0=lerp(a[1],b[1],k/n),x1=lerp(a[0],b[0],(k+1)/n),z1=lerp(a[1],b[1],(k+1)/n);if(near(x0,z0))continue;let y0=L.height(x0,z0),y1=L.height(x1,z1);const over=y0<.8||y1<.8;if(over&&l.cl===6)continue;if(over&&!l.br&&(y0<.05||y1<.05)&&l.cl>1)continue;const dk=over?4.2:.42;y0=Math.max(y0,0)+(y0<.8?4.2:.42);y1=Math.max(y1,0)+(y1<.8?4.2:.42);
         const q=key(x0,z0);let o=Z.get(q);if(!o)Z.set(q,o={p:[],u:[]});const s0=run+D*k/n,s1=run+D*(k+1)/n,e=.12;for(const[x,y,z,sx,u,v]of[[x0,y0,z0,-1,0,s0],[x0,y0,z0,1,1,s0],[x1,y1,z1,1,1,s1],[x0,y0,z0,-1,0,s0],[x1,y1,z1,1,1,s1],[x1,y1,z1,-1,0,s1]]){o.p.push(x-uz*sx,y,z+ux*sx);o.u.push(u+l.cl*2,v)}
         if(over){for(const sx of[-1,1])for(const[x,y,z,u,v]of[[x0,y0,z0,0,s0],[x0,y0-1.2,z0,0,s0],[x1,y1-1.2,z1,0,s1],[x0,y0,z0,0,s0],[x1,y1-1.2,z1,0,s1],[x1,y1,z1,0,s1]]){o.p.push(x-uz*sx,y,z+ux*sx);o.u.push(15,v)}
           if(k%2===0)for(const[dx,dz]of[[ux/w*.6,uz/w*.6],[-uz*.7,ux*.7]])for(const[a_,y]of[[-1,-1],[1,-1],[1,y0-1],[-1,-1],[1,y0-1],[-1,y0-1]]){o.p.push(x0+dx*a_,y,z0+dz*a_);o.u.push(15,0)}}}

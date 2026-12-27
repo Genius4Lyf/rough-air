@@ -237,7 +237,7 @@ class Jet{
   steer(){const v=this.gs||0;return clamp(this.tiller+(this.assist?this.align()*.5:0),-1,1)*lerp(.9,.09,smooth(4,22,v))+clamp(this.rud,-1,1)*.06}
   turb(agl){const k=(this.cfg.turb||0)*(this.ground?.25:1)+(this.cellT||0),t=this.t,n=this.nz,o=this._tb||(this._tb={u:[0,0,0],p:0});if(k<.01){o.u[0]=o.u[1]=o.u[2]=o.p=0;return o}const s=k*3.4;
     o.u[0]=s*(n(t*.55,11)+.5*n(t*1.7,12));o.u[2]=s*(n(t*.55,21)+.5*n(t*1.7,22));o.u[1]=s*.95*smooth(0,40,agl)*(n(t*.6,31)+.6*n(t*2.1,32))+(this.cellD||0);o.p=k*.09*smooth(0,20,agl)*(n(t*.9,41)+.6*n(t*2.6,42));return o}
-  onRunway(X,Z){const L=this.L;for(const w of[L.dest,L.start]){const[a,l]=L.rw(w,X,Z);if(Math.abs(a)<w.len/2+30&&Math.abs(l)<w.wid/2+1.5)return w}return null}
+  onRunway(X,Z){const L=this.L;for(const w of L.strips?[L.dest,L.start,...L.strips]:[L.dest,L.start]){const[a,l]=L.rw(w,X,Z);if(Math.abs(a)<w.len/2+30&&Math.abs(l)<w.wid/2+1.5)return w}return null}
 
   // ---- values for the instruments and the rest of the game
   publish(dt){
@@ -286,7 +286,7 @@ class Jet{
     if(this.gearPos<.97&&!this.log.gearup){this.log.gearup=true;this.ev('scrape',{what:'gearup'})}
     if(this.log.touch&&this.t-this.log.touch.t<9){this.log.bounces++;this.log.touch.rate=Math.max(this.log.touch.rate,rate);this.ev('bounce',{rate});this.phase='rollout';return}
     const n=this.nav,i=this.ils();let end=null;if(rw){const[a]=L.rw(rw,this.x,this.z),dir=Math.cos(this.h-rw.h)>0?1:-1;end=(rw.len/2+a*dir)*U}
-    this.log.touch={t:this.t,rate,rw:rw===L.dest?'dest':rw?'start':null,dist:end,centre:rw?L.rw(rw,this.x,this.z)[1]*U:null,ias:this.ias,vref:this.flap===40?this.speeds.ref40:this.flap===30?this.speeds.ref30:this.speeds.ref15,pitch:pt,bank:this.bank/DEG,flap:this.flap,drift:angDiff(this.track,this.h)/DEG,crab:n?angDiff(this.h,n.h)/DEG:0,wrong:n&&rw&&rw!==n.rw};
+    this.log.touch={t:this.t,rate,rw:rw===L.dest?'dest':rw?'start':null,dist:end,centre:rw?L.rw(rw,this.x,this.z)[1]*U:null,ias:this.ias,vref:this.flap===40?this.speeds.ref40:this.flap===30?this.speeds.ref30:this.speeds.ref15,pitch:pt,bank:this.bank/DEG,flap:this.flap,drift:angDiff(this.track,this.h)/DEG,crab:n?angDiff(this.h,n.h)/DEG:0,wrong:n&&rw&&rw!==n.rw&&(rw.x!==n.rw.x||rw.z!==n.rw.z)};
     this.fpm=rate;this.landT=this.t;this.phase='rollout';this.bush=!rw;this.hull=Math.max(20,this.hull-(rate>600?(rate-600)/18:0));this.ev('touch',{fpm:rate,rw:!!rw})
   }
   water(){const r=Math.max(this.vsPre||0,-this.vsFpm);if(r<750&&Math.abs(this.bank)<9*DEG&&this.pitch>1*DEG&&this.ias<178&&!this.eng.some(e=>e.run)){this.over=true;this.phase='done';this.result='ditched';this.fpm=Math.round(r);this.ap=this.at=false;this.ev('ditch')}else this.crash('Went into the water')}
