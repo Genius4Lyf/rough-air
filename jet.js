@@ -67,7 +67,7 @@ class Jet{
 
   windAt(agl){const w=this.cfg.wind||{dir:0,kt:0,gust:0},t=this.t,nz=this.nz,shear=agl>300?1:.62+.38*Math.pow(clamp(agl,0,300)/300,.3),gst=(w.gust||0)*Math.max(0,nz(t*.13,3.3)*1.2+nz(t*.4,9.1)*.5),k=(w.kt+gst)*shear/KN,d=w.dir*DEG;return[-Math.sin(d)*k,0,Math.cos(d)*k]}
   // ---- radio aids: every runway end has an instrument landing system, 3 degree slope, crossing the threshold at 50 ft
-  tune(rw,rev){const h=rw.h+(rev?Math.PI:0),fx=Math.sin(h),fz=-Math.cos(h);this.nav={rw,rev:!!rev,h,fx,fz,tx:(rw.x-fx*rw.len/2)*U,tz:(rw.z-fz*rw.len/2)*U,elev:rw.elev*U,num:rwNum(h)};this.mcp.crs=Math.round((h/DEG+360)%360)||360}
+  tune(rw,rev){const h=rw.h+(rev?Math.PI:0),fx=Math.sin(h),fz=-Math.cos(h);this.nav={rw,rev:!!rev,h,fx,fz,tx:(rw.x-fx*rw.len/2)*U,tz:(rw.z-fz*rw.len/2)*U,elev:rw.elev*U,num:rw.ids?rw.ids[rev?1:0]:rwNum(h)};this.mcp.crs=Math.round((h/DEG+360)%360)||360}
   ils(){const n=this.nav;if(!n)return null;const dx=this.p[0]-n.tx,dz=this.p[2]-n.tz,al=dx*n.fx+dz*n.fz,la=-dx*n.fz+dz*n.fx,d=290-al,hh=this.p[1]-AC.gearH-n.elev;
     const loc=Math.atan2(la,Math.max(n.rw.len*U+300-al,1))/DEG,gs=Math.atan2(hh,Math.max(d,1))/DEG;return{al,la,d,loc,gs:gs-3,dist:Math.hypot(d,la)/NM,locOk:Math.abs(loc)<35&&al<n.rw.len*U&&al>-18*NM,gsOk:d>0&&d<12*NM&&Math.abs(loc)<8&&gs>.4&&gs<7,h:hh}}
 
@@ -165,10 +165,11 @@ class Jet{
     this.sx=(this.sx||0)+clamp(x-(this.sx||0),-dt*3,dt*3);this.sy=(this.sy||0)+clamp(y-(this.sy||0),-dt*2.4,dt*2.4);x=this.sx;y=this.sy;
     const S=this.speeds,low=this.ralt,slow=clamp((this.ias-(this.vs1||110)*1.06)/10,0,1),lim=lerp(8,28,smooth(20,300,low))*DEG;
     if(this.ground){const V=this.ias;this.ail=clamp(-this.bank*2+x*.3,-1,1);const want=y>.15&&V>S.vr-8?clamp(9*DEG*y+2*DEG,0,10*DEG):V>S.vr+14&&this.lever[0]>.6?7*DEG:0;this.hp=null;
-      const e=want-this.pitch;this.elv=this.airT>2?clamp(-(this.pitch)*3-this.w[0]*4+y*.1,-.5,.35):clamp((want?clamp(e*1.4,-.05,.05)-this.w[0]:0)*5+(want?.34:-.06),-.3,.85);this.rud=clamp(x*.5+r+this.align()+this.asym(),-1,1);return}
+      const e=want-this.pitch;this.elv=this.airT>2&&!(this.lever[0]>.6&&y>.15)?clamp(-(this.pitch)*3-this.w[0]*4+y*.1,-.5,.35):clamp((want?clamp(e*1.4,-.05,.05)-this.w[0]:0)*5+(want?.34:-.06),-.3,.85);this.rud=clamp(x*.5+r+this.align()+this.asym(),-1,1);return}
     // path the player wants
     const V=Math.max(this.tas,50);if(this.wantG==null)this.wantG=this.gammaI;
-    if(Math.abs(y)>.05){this.wantG=clamp(this.wantG+y*dt*(low<120?.024:.038),-9*DEG,14*DEG);this.wantG=clamp(this.wantG,this.gammaI-.09,this.gammaI+.09)}
+    const off=this.phase==='air'&&this.log.touch==null&&this.airT<14&&y>.2&&low<400&&this.lever[0]>.6,two=this.eng.every(q=>q.run);if(off)this.wantG=Math.max(this.wantG,(two?3.4:1.7)*DEG); // just off the runway: keep the climb the rotation gave, never settle back
+    if(Math.abs(y)>.05){this.wantG=clamp(this.wantG+y*dt*(low<120?off&&two?.045:.024:.038),-9*DEG,14*DEG);this.wantG=clamp(this.wantG,this.gammaI-.09,this.gammaI+.09)}
     else if(Math.abs(this.wantG)<.6*DEG&&low>400)this.wantG*=1-Math.min(1,dt);
     let g=this.wantG;const e=this.eng.some(q=>q.run)?1:0;g=Math.min(g,lerp((low<500&&e?.2:-4)*DEG,14*DEG,slow));if(!e)g=Math.min(g,lerp(-7*DEG,-2.2*DEG,slow));if(this.ias>AC.place[this.flapSel]-6)g=Math.max(g,this.wantG+.02);
     // keep a learner off the ground: the closer it is, the gentler the steepest descent, and level flight away from the runway
@@ -266,7 +267,7 @@ class Jet{
     if(this.wow){const gh=L.height(this.x,this.z);if(gh<-.3&&!this.onRunway(this.x,this.z)){this.water();return}if(Math.abs(this.bank)>32*DEG||this.pitch<-14*DEG){this.crash('Lost control on the ground');return}
       const s=Math.hypot(L.height(this.x+12,this.z)-L.height(this.x-12,this.z),L.height(this.x,this.z+12)-L.height(this.x,this.z-12))/24;if(s>.2&&this.gs>20){this.crash('Flew into the hillside');return}}
     if(!this.wow&&this.agl<-2.5){if(L.height(this.x,this.z)<.3)this.water();else this.crash('Hit the ground');return}
-    for(const b of L.buildings)if(this.y-1<b[4]&&Math.abs(this.x-b[0])<b[2]+4&&Math.abs(this.z-b[1])<b[3]+4){this.crash('Hit a building');return}
+    for(const b of L.near?L.near(this.x,this.z):L.buildings)if(this.y-1<b[4]&&Math.abs(this.x-b[0])<b[2]+4&&Math.abs(this.z-b[1])<b[3]+4){this.crash('Hit a building');return}
     for(const m of L.masts)if(Math.hypot(this.x-m.x,this.z-m.z)<9&&this.y<m.y+m.h){this.crash('Hit a mast');return}
     if(Math.abs(this.x)>L.HALF*1.6||Math.abs(this.z)>L.HALF*1.6){if(!this.warn.edge){this.warn.edge=1;this.ev('note',{id:'edge'})}}
     // overspeeds
@@ -353,7 +354,7 @@ const rwNum=h=>String(Math.round(((h/DEG+360)%360)/10)||36).padStart(2,'0');
 
 // ---------------------------------------------------------------- places, weather and where a flight begins
 const PLACES=[
- {id:'lagos',terrain:'lagoon',name:'Lagos coast',from:'Lagos',to:'Badagry',code:['LOS','BDG'],seed:311,note:'Sea level, flat and open. The easiest place to learn.'},
+ {id:'lagos',terrain:'lagoon',name:'Lagos coast',from:'Lagos',to:'Lagos',code:['LOS','LOS'],seed:311,real:'lagos',rw:[['DNMM','18R'],['DNMM','18L']],loop:-1,out:3,note:'Murtala Muhammed airport, the city, the lagoon and the sea, from a real map.'},
  {id:'kano',terrain:'savanna',name:'Kano savanna',from:'Kano',to:'Zaria',code:['KAN','ZAR'],seed:327,note:'Dry plains with rock domes. Often hazy.'},
  {id:'jos',terrain:'plateau',name:'Jos plateau',from:'Jos',to:'Bauchi',code:['JOS','BCU'],seed:344,note:'High ground and hills around the airfield.'},
  {id:'zanzibar',terrain:'islands',name:'Zanzibar islands',from:'Dar es Salaam',to:'Zanzibar',code:['DAR','ZNZ'],seed:352,note:'Open water, then an island runway.'},
@@ -368,7 +369,7 @@ const WEATHER=[
  {id:'storm',name:'Thunderstorms',look:'storm',wind:20,gust:12,turb:.42,off:40,cells:4,rain:.75,note:'Rain, lightning, windshear. For pilots who want work.'}];
 const BEGIN=[{id:'basics',name:'First lesson',note:'Already in the air. Learn to climb, descend and turn, one step at a time.',lesson:true},{id:'full',name:'Whole flight',note:'Take off, fly across and land at the other airfield.'},{id:'final',name:'Landing',note:'Start in the air, lined up 8 miles from the runway.'},{id:'circuit',name:'Once round and land',note:'Take off, fly a loop and land where you started.'}];
 function simStage(c){const p=PLACES.find(a=>a.id===c.place)||PLACES[0],w=WEATHER.find(a=>a.id===c.weather)||WEATHER[0];
-  return{id:'sim-'+p.id+'-'+w.id,sim:true,name:p.name,from:p.from,to:p.to,code:p.code,time:{morning:'06:40',dawn:'08:10',night:'22:30',storm:'16:20',gale:'11:00',dust:'14:15'}[w.look],seed:p.seed,terrain:p.terrain,look:w.look,len:14000,gates:7,amp:200,alt:[300,460],freq:1,dhx:900,dhd:.16,size:28672,rwLen:1500,rwWid:23,wind:[0,0],gust:0,turb:0,cells:w.cells||0,rain:w.rain||0,layer:w.layer,vis:w.vis,wx:w,place:p,risk:w.note,brief:p.note}}
+  return{id:'sim-'+p.id+'-'+w.id,sim:true,name:p.name,from:p.from,to:p.to,code:p.code,time:{morning:'06:40',dawn:'08:10',night:'22:30',storm:'16:20',gale:'11:00',dust:'14:15'}[w.look],seed:p.seed,terrain:p.terrain,real:p.real,rwy:p.rw,loop:p.loop,out:p.out,look:w.look,len:14000,gates:7,amp:200,alt:[300,460],freq:1,dhx:900,dhd:.16,size:28672,rwLen:1500,rwWid:23,wind:[0,0],gust:0,turb:0,cells:w.cells||0,rain:w.rain||0,layer:w.layer,vis:w.vis,wx:w,place:p,risk:w.note,brief:p.note}}
 // where to put the aircraft and which path to draw for a learner
 function setup(land,c){
   const st=land.st,w=st.wx,A=land.start,D=land.dest,circuit=c.begin==='circuit',rw=circuit?A:D,mass=c.mass||63000,S=speeds(mass),at=(r,al,la,y)=>({x:r.x+r.fx*al+r.rx*la,z:r.z+r.fz*al+r.rz*la,y});
@@ -376,8 +377,12 @@ function setup(land,c){
   const push=(q,h,leg,r=58)=>g.push({x:q.x,z:q.z,y:q.y,h,leg,r});const y=ft=>ft/FT/U;
   const fin=(r,list)=>list.forEach(nm=>{const d=nm*NM/U,q=at(r,-(r.len/2-145)-d,0,r.elev+d*tan+AC.gearH/U);push(q,r.h,'final',nm<1.5?26:nm<3?34:46)});
   const safe=(q,m)=>Math.max(q.y,land.peak(q.x,q.z,500)+m);
-  if(c.begin==='full'||circuit){[1.1,2.6].forEach((nm,i)=>{const q=at(A,A.len/2-600+nm*NM/U,0,A.elev+y([900,2000][i]));q.y=safe(q,60);push(q,A.h,'climb')})}
-  if(c.begin==='full'){const a=g[1],top=D.elev+y(2600);[.33,.66].forEach(k=>{const f=at(D,-(D.len/2-145)-7*NM/U,0,top),q={x:lerp(a.x,f.x,k),z:lerp(a.z,f.z,k),y:top+y(200)};q.y=safe(q,120);push(q,Math.atan2(f.x-a.x,-(f.z-a.z)),'cruise',64)});fin(D,[5.6,4,2.6,1.4,.6])}
+  if(c.begin==='full'||circuit){[1.1,2.6].forEach((nm,i)=>{const q=at(A,Math.min(A.len/2,1500-A.len/2)-600+nm*NM/U,0,A.elev+y([900,2000][i]));q.y=safe(q,60);push(q,A.h,'climb')})}
+  if(c.begin==='full'&&st.loop){ // take off, a wide turn, back past the airport on the other side of town, another turn, and in to land on the other runway
+    const e=st.loop,R=1.45*NM/U,O=st.out*NM/U,P=A.elev+y(2500);const p1=at(A,A.len/2+O,0,P),p2=at(D,-(D.len/2-145)-6.6*NM/U,0,P),c1={x:p1.x+A.rx*e*R,z:p1.z+A.rz*e*R},c2={x:p2.x+D.rx*e*R,z:p2.z+D.rz*e*R},th=Math.atan2(c2.x-c1.x,-(c2.z-c1.z)),q=(x,z,h,leg,r=64)=>{const v={x,z,y:P};v.y=safe(v,60);push(v,h,leg,r)};
+    const arc=(c0,h0,h1,leg,last)=>{let t=((h1-h0)*e%(2*Math.PI)+2*Math.PI)%(2*Math.PI);const n=Math.max(1,Math.round(t/(30*DEG)));for(let i=0;i<=n-(last?0:0);i++){const h=h0+e*t*i/n;q(c0.x-Math.cos(h)*e*R,c0.z-Math.sin(h)*e*R,h,i||leg!=='turn'?leg:'climb')}};
+    arc(c1,A.h,th,'turn');const u=[Math.sin(th),-Math.cos(th)],L_=Math.hypot(c2.x-c1.x,c2.z-c1.z),n=Math.max(2,Math.round(L_*U/NM/2.4));for(let i=1;i<n;i++)q(c1.x-Math.cos(th)*e*R+u[0]*L_*i/n,c1.z-Math.sin(th)*e*R+u[1]*L_*i/n,th,'downwind');arc(c2,th,D.h,'base');fin(D,[5.6,4,2.6,1.4,.6])}
+  else if(c.begin==='full'){const a=g[1],top=D.elev+y(2600);[.33,.66].forEach(k=>{const f=at(D,-(D.len/2-145)-7*NM/U,0,top),q={x:lerp(a.x,f.x,k),z:lerp(a.z,f.z,k),y:top+y(200)};q.y=safe(q,120);push(q,Math.atan2(f.x-a.x,-(f.z-a.z)),'cruise',64)});fin(D,[5.6,4,2.6,1.4,.6])}
   if(circuit){ // a left-hand racetrack: straight out, a half circle, back past the runway, another half circle, then in to land
     const R=1.3*NM/U,x1=A.len/2+1.9*NM/U,x0=-A.len/2-3.3*NM/U,P=A.elev+y(1500);g.pop();const c1=(al,la,h,leg,r=64)=>{const q=at(A,al,la,P);q.y=safe(q,60);push(q,h,leg,r)};
     for(let d=0;d<=180;d+=30){const t=d*DEG;c1(x1+Math.sin(t)*R,-(1-Math.cos(t))*R,A.h-t,d?'turn':'climb')}for(const k of[.36,.7])c1(lerp(x1,x0,k),-2*R,A.h+Math.PI,'downwind');
