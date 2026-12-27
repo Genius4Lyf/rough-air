@@ -86,7 +86,7 @@ class Airport{
     const q=this.taxiF.getPointAt(.985);this.jet(this.B,q.x,q.z,0,{beacon:1,fan:14,land:.6})}
   // ---- 5. the whole airport from above
   high(t){const w=this.r18L,y=this.y(-1950,-930);this.along(this.A,60+t*7,{beacon:1,fan:16,land:1});this.along(this.C,60+t*7+230,{beacon:1,fan:16,land:1});const d=-460+t*33,up=Math.max(0,d-60),[x,z]=this.run(w,d);this.jet(this.B,x,z,w.h,{y:w.elev+.1+up*.13*smooth(0,60,up),pitch:smooth(20,90,d)*.22,fan:40,strobe:1,beacon:1,land:1,gear:1-smooth(150,200,d)});
-    const S=this.s,P=S.p||(S.p=new T.CatmullRomCurve3([[-1950,-1090],[-1990,-1075],[-2030,-1105],[-2075,-1190],[-2112,-1215],[-2160,-1160]].map(q=>new T.Vector3(q[0],0,q[1])),false,'centripetal'));this.train(P,t*4,4);this.thing('bus').position.set(-1960+t*-1.6,this.y(-1960,-1120)+.12,-1118);this.used.bus.a[0].rotation.y=Math.PI/2;
+    const S=this.s,P=S.p||(S.p=new T.CatmullRomCurve3([[-1950,-1090],[-1990,-1075],[-2030,-1105],[-2075,-1190],[-2112,-1215],[-2160,-1160]].map(q=>new T.Vector3(q[0],0,q[1])),false,'centripetal'));this.train(P,t*4,4);this.thing('bus').position.set(-1998+t*-1.6,this.y(-2010,-1168)+.12,-1168);this.used.bus.a[0].rotation.y=Math.PI/2;
     this.view(t/13,[-1912,y+27,-1052],[-1938,y+25,-1078],[-2035,y,-1142],[-2050,y,-1170],50);this.focus=[-2040,-1130]}
   // ---- 6. an arrival
   land(t){const w=this.r18L,al0=-w.len/2+145/1,T0=5.6,d=al0+(t-T0)*(t<T0?35:35-1.7*(t-T0)),fl=T0-t,h=fl>0?(fl>2?.95+(fl-2)*1.83:fl*fl*.24):0,[x,z]=this.run(w,d);this.jet(this.A,x,z,w.h,{y:w.elev+.1+h,pitch:t<T0?lerp(.045,.09,smooth(3.4,T0,t)):lerp(.09,0,smooth(T0+.6,T0+2.4,t)),flap:1,fan:22,strobe:1,beacon:1,land:1});
