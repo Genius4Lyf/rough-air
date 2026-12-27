@@ -43,7 +43,7 @@ class Jet{
     this.p=[(s.x||0)*U,0,(s.z||0)*U];const el=Math.max(0,land.height(s.x||0,s.z||0));this.p[1]=s.ground?el*U+AC.gearH:s.y*U;
     const v=(s.kt||0)/KN*(s.ground?1:Math.sqrt(1.225/atmos(this.p[1]).r)),g=s.gamma||0;this.vel=[Math.sin(s.h||0)*Math.cos(g)*v,Math.sin(g)*v,-Math.cos(s.h||0)*Math.cos(g)*v];
     if(!s.ground){const w=this.windAt(0);this.vel[0]+=w[0];this.vel[2]+=w[2]}
-    this.mcp.hdg=Math.round(((s.h||0)/DEG+360)%360);this.nav=null;this.publish(1/60);
+    this.mcp.hdg=Math.round(((s.h||0)/DEG+360)%360);this.nav=null;this.publish(1/60);if(cfg.dead)this.eng.forEach(e=>{e.run=false;e.n1=12});
   }
   ev(type,d){this.events.push(Object.assign({type},d))}
   get mass(){return this.zfw+this.fuel}
@@ -96,7 +96,7 @@ class Jet{
     if(inp.trim)this.trim=clamp(this.trim+inp.trim*dt*(this.flapPos>.1?.42:.2),0,15);
     const V=Math.max(this.tas,20),pd=this.w;
     if(this.ap||this.land3){this.pilot(this.cmdBank||0,this.cmdPitch||0,dt);const n=this.nav,i=this.ilsNow;if(this.ground&&n&&i&&this.phase==='rollout'){const e=angDiff(n.h-clamp(i.la*.012,-.12,.12),this.h);this.rud=clamp(e*5-(-this.w[1])*3,-1,1);this.tiller=clamp(e*(this.gs<20?1.4:.8),-1,1)}}
-    else if(this.assist)this.fbw(x,y,r,dt);
+    else if(this.assist||this.coHands)this.fbw(x,y,r,dt); // the co-pilot is as steady as a beginner's helper
     else{ // direct: what the hands do is what the surfaces do, with the feel system stiffening as speed builds
       const feel=clamp(Math.pow(135/Math.max(kt,60),1.55),.12,1),k=inp.key;
       this.sx=(this.sx||0)+clamp(x-(this.sx||0),-dt*(k?(x?2.4:5):12),dt*(k?(x?2.4:5):12));this.sy=(this.sy||0)+clamp(y-(this.sy||0),-dt*(k?(y?1.7:4.5):12),dt*(k?(y?1.7:4.5):12));this.sr=(this.sr||0)+clamp(r-(this.sr||0),-dt*2,dt*2);
@@ -117,7 +117,7 @@ class Jet{
     if(this.autobrake===-1&&wow&&this.rto){b=1}if(this.autobrake===-1&&wow&&this.gs*KN>90&&this.lever[0]<.05)this.rto=true;if(this.gs<1)this.rto=false;
     if(this.park&&this.lever[0]>.35&&this.assist)this.park=false;if(this.park)b=1;this.brake=b;
     // planned failures
-    const f=this.failures;if(f.engine&&!f.done&&(f.engine==='v1'?wow&&this.ias>=this.speeds.v1+2:f.engine==='climb'?this.ralt>1200&&this.phase==='air':f.engine==='both'&&this.ralt>2600)){f.done=1;this.failEngine(f.side??1,'flameout');if(f.engine==='both')this.failEngine(0,'flameout')}
+    const f=this.failures;if(f.engine&&!f.done&&(f.engine==='v1'?wow&&this.ias>=this.speeds.v1+2:f.engine==='climb'?this.ralt>1200&&this.phase==='air':f.engine==='early'?wow&&this.ias>=this.speeds.v1-26:f.engine==='now'?this.t>1:f.engine==='both'&&this.ralt>2600)){f.done=1;this.failEngine(f.side??1,'flameout');if(f.engine==='both')this.failEngine(0,'flameout')}
     if(!this.eng[0].run&&!this.eng[1].run&&this.at)this.setAT(false);
   }
   failEngine(i,why){const e=this.eng[i];if(!e.run)return;e.run=false;if(why==='flameout'&&this.failures.engine!=='both')e.fire=false;this.ev('engfail',{i,why})}
@@ -178,7 +178,8 @@ class Jet{
     // help with the flare: arrest the sink close to the runway
     if(low<55&&this.vel[1]<0&&this.airT>8){const sink=-(1.0+Math.max(0,low/FT)*.17);const gf=Math.max(sink,-4)/V;g=Math.max(g,gf);if(home&&this.lever[0]<.7)g=Math.min(g,-(1.35+Math.max(0,low/FT)*.13)/V);if(low<38&&this.at&&this.atm!=='RETARD'&&this.lever[0]<.7)this.atm='RETARD'}
     const pt=clamp(this.pitch+clamp(g-this.gammaI,-.11,.11)*1.25,-10*DEG,(low<60?8.5:17)*DEG);this.cp=(this.cp??this.pitch)+clamp(pt-(this.cp??this.pitch),-dt*(low<60?.1:.07),dt*(low<60?.1:.07));this.cp=clamp(this.cp,this.pitch-.1,this.pitch+.1);
-    this.cb=(this.cb||0)+clamp(x*lim-(this.cb||0),-dt*.3,dt*.3);this.pilot(this.cb,this.cp,dt);this.rud=clamp(this.rud+r*.8+(low<35&&this.airT>8?this.align()*1.1:0),-1,1)}
+    const keep=home&&low<300&&i.al<this.nav.rw.len*U*.6&&Math.abs(i.la)<40&&Math.abs(x)<.1?clamp(angDiff(this.nav.h-clamp(i.la*.003,-.1,.1),this.track)*1.3,-7*DEG,7*DEG)*smooth(300,160,low):0; // over the runway lights, hands off means straight down the middle
+    this.cb=(this.cb||0)+clamp(x*lim+keep-(this.cb||0),-dt*.3,dt*.3);this.pilot(this.cb,this.cp,dt);this.rud=clamp(this.rud+r*.8+(low<35&&this.airT>8?this.align()*1.1:0),-1,1)}
   // yaw needed to point down the runway we are over
   align(){const n=this.nav;let h=n&&n.h;if(this.ground&&this.airT<2)h=this.L.rwH??h;if(h==null)return 0;const e=angDiff(h,this.h);return Math.abs(e)<.5?clamp(e*3-(-this.w[1])*1.5,-1,1):0}
 
@@ -302,8 +303,9 @@ class Crew{
     const s=this.s,S=s.speeds,d=this.togo(),up=s.airT>0,g=(s.L.route||[])[this.k],fin=!g||g.leg==='final',base=g&&(g.leg==='base');
     if(s.ground&&s.phase==='roll')return{spd:Math.round(S.v2+10),flap:3,gear:1,d};
     if(s.phase==='rollout')return{spd:0,flap:s.flapSel,gear:1,d};
-    const short=this.begin==='circuit';
-    if(d<4.6&&(fin||base))return{spd:Math.round(S.ref30+5),flap:7,gear:1,d};if(d<6.4&&(fin||base||short&&d<6))return{spd:Math.round(S.f15),flap:5,gear:1,d};if(d<8.2||short&&s.alt-s.nav.elev*1>400)return{spd:Math.round(S.f5+4),flap:3,gear:s.gearSel&&s.airT>30&&d<6.4?1:0,d};if(d<10.5)return{spd:Math.round(S.f1),flap:s.airT>100?1:Math.min(s.flapSel,3),gear:0,d};
+    if(!s.ground&&!s.eng.some(e=>e.run)){const slack=s.ralt-d*330;return{spd:Math.round(d>3?S.f5+20:S.f15),flap:d>5?1:d>3.2?3:d<1.9||slack>250?5:3,gear:d<2||s.ralt<700||slack>500&&d<4?1:0,d}} // gliding: everything that drags comes late
+    if(!s.ground&&s.toga&&s.ver==='GA'&&!this.round)return{spd:Math.round(S.v2+15),flap:5,gear:0,d};const short=this.begin==='circuit';
+    if(d<4.6&&(fin||base))return{spd:Math.round(S.ref30+5),flap:7,gear:1,d};if(d<6.4&&(fin||base||short&&d<6))return{spd:Math.round(S.f15+(this.lesson&&g&&g.leg!=='final'?9:0)),flap:5,gear:1,d};if(d<8.2||short&&s.alt-s.nav.elev*1>400)return{spd:Math.round(S.f5+4),flap:3,gear:s.gearSel&&s.airT>30&&d<6.4?1:0,d};if(d<10.5)return{spd:Math.round(S.f1),flap:s.airT>100?1:Math.min(s.flapSel,3),gear:0,d};
     if(s.ralt<(short?500:900))return{spd:Math.round(S.v2+15),flap:3,gear:0,d};return{spd:Math.round(S.up+5),flap:s.ias>S.f1-4?0:s.ias>S.f5-4?1:3,gear:0,d}}
   // past the runway, or beside it with no room left to line up
   missed(){const s=this.s,i=s.ilsNow,g=(s.L.route||[])[this.k];if(!i||s.ground||s.phase==='rollout'||g&&g.leg!=='final')return false;return i.al>200&&s.ralt>150||i.al>s.nav.rw.len*U||i.al>-2*NM&&s.ralt>300&&(Math.abs(i.la)>700||Math.abs(angDiff(s.track,s.nav.h))>70*DEG||i.h>i.d*Math.tan(3*DEG)+450)}
@@ -326,7 +328,7 @@ class Crew{
       m.hdg=((b-angDiff(s.track,s.h))/DEG+360)%360}
     if(s.ver!=='GS'&&s.ver!=='TO'&&g){const ty=g.y*U,D=Math.max(150,Math.hypot(g.x-s.x,g.z-s.z)*U),vs=clamp((ty-s.p[1])/D*s.gs*FT*60,-1500,s.ias<s.speeds.v2+8&&s.flapPos<4?600:2600);s.ver='VS';let hi=0;if(this.round&&!this.k)for(let j=1;j<=7;j++)hi=Math.max(hi,s.L.peak(s.x+Math.sin(s.track)*j*550,s.z-Math.cos(s.track)*j*550,260));m.vs=this.round&&!this.k&&hi*U+140>s.p[1]?2600:vs;m.alt=m.vs>0?s.alt+3000:Math.max(0,s.alt-3000)}}
   step(dt){
-    const s=this.s;if(s.over)return;if(this.begin==='basics'){this.task=null;this.next=null;this.d=99;s.mcp.spd=Math.round(s.speeds.up+5);if(!s.at&&s.ralt>200)s.setAT(true);if(this.auto&&s.ap&&s.ver==='VS'&&Math.abs(s.mcp.vs)<100){s.ver='ALT';s.altHold=s.alt}return}const p=this.p=this.plan();this.d=p.d;
+    const s=this.s;s.coHands=this.auto;if(s.over)return;if(this.begin==='basics'){this.task=null;this.next=null;this.d=99;s.mcp.spd=Math.round(s.speeds.up+5);if(!s.at&&s.ralt>200)s.setAT(true);if(this.auto&&s.ap&&s.ver==='VS'&&Math.abs(s.mcp.vs)<100){s.ver='ALT';s.altHold=s.alt}return}const p=this.p=this.plan();this.d=p.d;
     if(this.auto){
       if(s.ground&&s.phase==='roll'){s.park=false;if(s.t>2.5&&!s.toga)s.pressTOGA()}
       if(!s.ground&&s.ralt>60&&!s.ap){s.L.loose=true;s.engage(true)}
@@ -380,12 +382,13 @@ function setup(land,c){
     const R=1.3*NM/U,x1=A.len/2+1.9*NM/U,x0=-A.len/2-3.3*NM/U,P=A.elev+y(1500);g.pop();const c1=(al,la,h,leg,r=64)=>{const q=at(A,al,la,P);q.y=safe(q,60);push(q,h,leg,r)};
     for(let d=0;d<=180;d+=30){const t=d*DEG;c1(x1+Math.sin(t)*R,-(1-Math.cos(t))*R,A.h-t,d?'turn':'climb')}for(const k of[.36,.7])c1(lerp(x1,x0,k),-2*R,A.h+Math.PI,'downwind');
     for(let d=0;d<180;d+=30){const t=d*DEG;c1(x0-Math.sin(t)*R,-(1+Math.cos(t))*R,A.h+Math.PI-t,'base')}fin(A,[3.1,2,1.1,.5])}
-  if(c.begin==='final')fin(D,[6,4.4,3,1.8,.7]);
+  if(c.begin==='final'||c.begin==='glide')fin(D,c.nm&&c.nm<6?[3,1.8,.7]:[6,4.4,3,1.8,.7]);
   const start={};if(c.begin==='final'){const near=c.nm&&c.nm<6,d=(c.nm||8)*NM/U,q=at(D,-(D.len/2-145)-d,c.assist||near?0:-220,near?D.elev+d*tan+AC.gearH/U:D.elev+y(2400));q.y=safe(q,near?25:80);Object.assign(start,q,{h:D.h,kt:Math.round(near?S.f15:S.f5),flap:near?5:3,gear:near?1:0,pitch:near?.05:.09,gamma:near?-3*DEG:0})}
+  else if(c.begin==='glide'){const q=at(D,-(D.len/2-145)-7*NM/U,0,D.elev+y(3500));q.y=safe(q,80);Object.assign(start,q,{h:D.h,kt:Math.round(S.up+6),flap:0,gear:0,pitch:.03,gamma:-2*DEG})}
   else if(c.begin==='basics'){const q=at(A,A.len/2+1500,0,0);q.y=Math.max(A.elev+y(3000),land.peak(q.x,q.z,2600)+230);Object.assign(start,q,{h:A.h,kt:Math.round(S.up),flap:0,gear:0,pitch:.1})}
   else{const q=at(A,-A.len/2+60,0,0);Object.assign(start,q,{h:A.h,kt:0,ground:true,flap:3,gear:1})}
-  land.route=g;land.gates=c.assist?g:[];land.rwH=A.h;
-  return{assist:!!c.assist,low:circuit,start,mass,wind,turb:w.turb,failures:c.fail&&c.fail!=='none'?{engine:c.fail,side:1}:{},rw};
+  land.route=g;land.gates=c.assist&&c.begin!=='glide'?g:[];land.rwH=A.h;
+  return{assist:!!c.assist,low:circuit,start,mass,wind,turb:w.turb,dead:c.begin==='glide',failures:c.fail&&c.fail!=='none'?{engine:c.fail,side:1}:{},rw};
 }
 Object.assign(RA,{Jet,Crew,AC,jetSpeeds:speeds,manoeuvre,vref,PLACES,WEATHER,BEGIN,simStage,simSetup:setup,rwNum,JU:{U,KN,FT,NM}});
 })(typeof window!=='undefined'?window:globalThis);

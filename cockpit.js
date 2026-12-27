@@ -221,7 +221,7 @@ class Cockpit{
   zoomBy(k){this.goal.zoom=clamp(this.goal.zoom*k,.75,3.4)}
   frame(s,dt,k,env,aspect){
     const r=read(s),A=this.anim,L=this.look,g=this.goal,e=Math.min(1,dt*9),o=this.o,V=this.view;for(const q in g)L[q]+=(g[q]-L[q])*e;
-    const tall=aspect<.9,sh=s.over||RA.still?0:s.shake,t=V.t;this.cam.aspect=aspect;this.cam.fov=clamp((tall?74:aspect<1.3?66:60)/L.zoom,14,88);this.cam.updateProjectionMatrix();
+    const tall=aspect<.9,sh=s.over||RA.still?0:s.shake,t=V.t;this.cam.fov=clamp((tall?74:aspect<1.3?66:60)/L.zoom,14,88);this.cam.updateProjectionMatrix();
     const n=(a,b)=>Math.sin(t*a)*.6+Math.sin(t*b+1.3)*.4;this.cam.position.set(EYE[0]+L.x+n(29,43)*sh*.004,EYE[1]+L.y+n(37,51)*sh*.009-(r.g-1)*.012,EYE[2]+L.z+n(23,31)*sh*.003);this.cam.rotation.set(L.pitch+n(31,47)*sh*.003,-L.yaw,0,'YXZ');
     // moving parts
     const a=Math.min(1,dt*10);A.yr+=(clamp(r.ail||0,-1,1)-A.yr)*a;A.yp+=(clamp(r.elv||0,-1,1)-A.yp)*a;A.flap+=(r.flapSel-A.flap)*a;A.gear+=((r.gearSel?1:0)-A.gear)*a;A.sb+=((r.sb>.05?.35+r.sb*.65:r.armed?.14:0)-A.sb)*a;

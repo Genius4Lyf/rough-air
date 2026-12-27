@@ -177,7 +177,7 @@ class Film{
     r.setRenderTarget(this.main);r.render(scene,cam);top();const px=(m,t)=>m.uniforms.p.value.set(1/t.width,1/t.height);
     this.d.forEach((d,i)=>{const s=i?this.d[i-1]:this.main;this.down.uniforms.t.value=s.texture;this.down.uniforms.k.value=i?0:o.th;px(this.down,s);this.pass(this.down,d)});let last=this.d[this.d.length-1];for(let i=this.up.length-1;i>=0;i--){this.upm.uniforms.t.value=last.texture;this.upm.uniforms.b.value=this.d[i].texture;px(this.upm,last);this.pass(this.upm,this.up[i]);last=this.up[i]}
     const R=this.ray.uniforms;R.t.value=this.d[1].texture;R.s.value.copy(o.sun);R.a.value=o.sunA;this.pass(this.ray,this.rt);
-    const O=this.out.uniforms;O.t.value=this.main.texture;O.b.value=last.texture;O.y.value=this.rt.texture;O.s.value.copy(o.sun);O.a.value=o.sunA;O.asp.value=cam.aspect;O.wet.value=o.wet;O.time.value=o.t;O.shake.value=o.shake;O.tint.value.set(o.tint);O.sat.value=o.sat;O.fade.value=o.fade||0;this.pass(this.out,null)}
+    const O=this.out.uniforms;O.t.value=this.main.texture;O.b.value=last.texture;O.y.value=this.rt.texture;O.s.value.copy(o.sun);O.a.value=o.sunA;O.asp.value=this.main.width/this.main.height;O.wet.value=o.wet;O.time.value=o.t;O.shake.value=o.shake;O.tint.value.set(o.tint);O.sat.value=o.sat;O.fade.value=o.fade||0;this.pass(this.out,null)}
 }
 
 // ---------------------------------------------------------------- the renderer and one loaded world
@@ -226,7 +226,12 @@ class View{
     this.smoke=this.makeSmoke();this.boltMesh=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({color:'#eef3ff',toneMapped:false,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));this.boltMesh.frustumCulled=false;this.boltMesh.visible=false;this.scene.add(this.boltMesh);
     this.pit=RA.Cockpit?new RA.Cockpit(this):null;this.camP=new T.Vector3;this.camH=0;this.camPi=0;this.mode=0;this.flash=0;this.t=0;this.resize();
   }
-  resize(){const w=innerWidth,h=innerHeight;this.r.setPixelRatio(this.ratio);this.r.setSize(w,h,false);this.film.size(Math.round(w*this.ratio),Math.round(h*this.ratio));this.cam.aspect=w/h;this.fov=w/h<.8?74:w/h<1.2?64:52;this.cam.fov=this.fov;this.cam.updateProjectionMatrix()}
+  resize(){const w=innerWidth,h=innerHeight;this.r.setPixelRatio(this.ratio);this.r.setSize(w,h,false);this.film.size(Math.round(w*this.ratio),Math.round(h*this.ratio));this.fov=w/h<.8?74:w/h<1.2?64:52;this.cam.fov=this.fov;this.inset();this.rects=null}
+  // keep the subject clear of what covers the screen: l pixels on the left, b pixels along the bottom
+  inset(l=this.inL||0,b=this.inB||0){const w=innerWidth,h=innerHeight,c=this.cam;this.inL=l;this.inB=b;for(const q of[c,this.pit&&this.pit.cam])if(q){q.aspect=(w-l)/(h-b);if(l||b)q.setViewOffset(w-l,h-b,-l,0,w,h);else q.clearViewOffset();q.updateProjectionMatrix()}}
+  // the small live pictures: each is drawn straight into its own frame on the page. list: [element, name], hands: the RA.Hands that draws them
+  panes(list,hands,dt){const r=this.r,H=innerHeight;if(!list.length||this.skip)return;if(!this.rects||(this.rT=(this.rT||0)-dt)<=0){this.rT=.5;this.rects=list.map(([el])=>el.getBoundingClientRect())}
+    r.setRenderTarget(null);r.setScissorTest(true);list.forEach(([,n],i)=>{const q=this.rects[i];if(!q||q.width<8||q.height<8)return;r.setViewport(q.left,H-q.bottom,q.width,q.height);r.setScissor(q.left,H-q.bottom,q.width,q.height);hands.draw(r,n,q.width/q.height)});r.setScissorTest(false);r.setViewport(0,0,innerWidth,H)}
   makePrecip(){const n=HI?2600:1300,p=new Float32Array(n*6),e=new Float32Array(n*2);for(let i=0;i<n;i++){const a=[Math.random(),Math.random(),Math.random()];p.set(a,i*6);p.set(a,i*6+3);e[i*2+1]=1}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('e',new T.BufferAttribute(e,1));
     const m=new T.LineSegments(g,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uC:{value:new T.Vector3},uO:{value:new T.Vector3},uV:{value:new T.Vector3},uA:{value:.3},uCol:{value:C('#dfe8ee')},uBox:{value:90}},
