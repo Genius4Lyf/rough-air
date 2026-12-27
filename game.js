@@ -219,12 +219,14 @@ $('rC').onclick=async()=>{if(!S.name&&!$('nm')){const p=document.createElement('
   const t=share(),ok=await copy(t);
   if(ok){toast('Challenge copied. Paste it to a friend');$('rC').textContent='Copied'}else{$('vs').textContent=t;$('vs').style.whiteSpace='pre-line';$('vs').style.userSelect='text'}};
 // ---------------------------------------------------------------- main loop
-function quality(){const r=window.devicePixelRatio||1;view.ratio=S.q===1?Math.min(r,2):S.q===2?Math.min(r,.85):Math.min(r,RA.HI?1.5:1.4);view.film.off=S.q===2&&!RA.HI;view.film.msaa=S.q===2?0:RA.HI?4:2;view.r.shadowMap.enabled=S.q!==2;view.scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true)});view.resize()}
+// Automatic steps down through these when the machine can't keep up: a softer picture first, then fewer fine things, then both
+const STEPS=[[2,1],[2,.82],[1,.82],[1,.68],[0,.68],[0,.56]];let step=0;
+function quality(){const r=window.devicePixelRatio||1,top=Math.min(r,RA.HI?1.5:1.4);if(S.q===0){const[g,k]=STEPS[step];view.ratio=Math.max(Math.min(top,.6),top*k);view.grade(RA.HI?g:Math.min(g,1))}else{view.ratio=S.q===1?Math.min(r,2):Math.min(r,.85);view.grade(S.q===1?2:0)}view.resize()}
 let lastT=0,avg=16,cnt=0;
 function tick(now){requestAnimationFrame(tick);if(RA.hold)return;const real=(now-lastT)/1000;lastT=now;frame(clamp(real||.016,.001,.05),real*1000)}
 const REC=['x','y','z','h','pitch','bank','v','thr','vx','vy','vz','gearPos','flapPos','ground','engine','agl','shake','windX','windZ','t','next','phase','hull'];
 function frame(dt,ms){if(!sim||!ready||paused||cur_==='load'&&mode!=='brief')return;let s=sim;
-  if(ms&&S.q===0){avg+=(clamp(ms,4,80)-avg)*.04;if(++cnt>100&&avg>24&&view.ratio>.6){cnt=0;avg=18;view.ratio=Math.max(.6,view.ratio*.82);if(view.ratio<.9)view.film.msaa=RA.HI?2:0;view.resize()}}
+  if(ms&&S.q===0){avg+=(clamp(ms,4,80)-avg)*.04;if(++cnt>90&&avg>24&&step<STEPS.length-1){cnt=0;step+=avg>45&&step<STEPS.length-2?2:1;avg=18;try{localStorage.setItem('roughair.gfx',step)}catch(e){}quality()}}
   let orb=null;const por=view.cam.aspect<.9;
   if(mode==='fly'&&isSim()){const c=SIM.read(dt);acc=Math.min(acc+dt,.1);while(acc>=RA.STEP&&!s.over){acc-=RA.STEP;for(const k of POSE)pv[k]=s[k];pv.h=s.h;SIM.step(RA.STEP)}const a=s.over?1:acc/RA.STEP;for(const k of POSE)vis[k]=lerp(pv[k],s[k],a);vis.h=pv.h+RA.angDiff(s.h,pv.h)*a;SIM.frame(dt);
     if(s.ralt<350&&s.airT>8){const q={rt:rec.length?rec[rec.length-1].rt+dt:0};for(const k of REC)q[k]=vis[k];rec.push(q);while(rec.length&&q.rt-rec[0].rt>30)rec.shift()}s=vis}
@@ -244,7 +246,7 @@ function simResults(){mode='done';document.body.classList.remove('cine','ckpt');
 const SIM=RA.makeSim?RA.makeSim({$,S,snd,save,esc,coarse,inp,touch,view:()=>view,land:()=>land,show,brief,start:startSim,preview,cur:()=>cur_,home:menu,school(){mode='brief';paused=false;ghost=null;view.shot=null;view.mode=0;endT=0;document.body.classList.remove('bars','cine','ckpt');$('fade').style.opacity=0;snd.run(null);snd.music(true)},sound(){S.snd^=1;save();opts();snd.on();if(snd.c)snd.m.gain.value=S.snd?.6:0},camera,pause:setPause,photo(){},end(t){endT=t}}):null;
 RA.game={sim_:SIM,get sim(){return sim},get land(){return land},get view(){return view},get mode(){return mode},get cur(){return cur_},frame,brief,start,menu,enter,hangar,S,inp,results,readCode,makeCode,skip(){intro=.001},get ready(){return ready},set vs(v){vs=v},set intro(v){intro=v}};
 function boot(){try{view=new RA.View($('gl'))}catch(e){$('go').textContent='This browser can’t draw 3D graphics. Try Chrome, Safari or Firefox with graphics acceleration on.';$('go').style.animation='none';throw e}
-  if(!owned(plane()))S.plane='kite';view.setPlane(S.plane);if(S.q)quality();addEventListener('resize',()=>{view.resize();place()});place();prep(STAGES[0],()=>{$('go').textContent=coarse?'Tap to start':'Press any key'});requestAnimationFrame(tick)}
+  if(!owned(plane()))S.plane='kite';view.setPlane(S.plane);{let g=0;try{g=+localStorage.getItem('roughair.gfx')||0}catch(e){}step=clamp(g-1,0,STEPS.length-1)}quality();addEventListener('resize',()=>{view.resize();place()});place();prep(STAGES[0],()=>{$('go').textContent=coarse?'Tap to start':'Press any key'});requestAnimationFrame(tick)}
 const hot=window.claude&&window.claude.hot;if(hot&&hot.snapshot)hot.snapshot(()=>({S}));
 // the browser's own Back goes up one page in the simulator, and pauses a flight
 if(SIM&&window.history&&history.pushState){let on=false;const push=()=>{try{history.pushState({ra:1},'');on=true}catch(e){}};SIM.onOpen=()=>{if(!on)push()};addEventListener('popstate',()=>{on=false;if(cur_==='simset'){if(SIM.up())push();else menu()}else if(cur_==='simres'||cur_==='pause'&&isSim()){paused=false;SIM.setup();}else if(mode==='fly'&&isSim()){setPause(true);push()}})}
