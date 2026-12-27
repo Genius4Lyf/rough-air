@@ -12,6 +12,7 @@ A cinematic airliner game that runs in the browser, on desktop and phone. Fly pa
 - **Pilot:** raw controls with trim, flaps, speed brakes, rudder, autobrake, autopilot, autothrottle, ILS approaches, take-off and landing speeds by weight, engine failures and wind.
 - **Pause** has an instructor panel: go back to 8 or 4 miles out, change the wind, or fail an engine.
 - **Along the bottom** are your hands on the control wheel and the thrust levers, which you can drag, and the figures that matter: speed against its limits, height, climb, distance, line, path and wind. **H** hides it all, **M** shows the speeds card.
+- **Real places:** Lagos, Kano, Jos, Kilimanjaro, Cape Town, and Dar es Salaam to Zanzibar are drawn from open maps: the real runways, taxiways, terminals, roads, coast and hills. [MAPS.md](MAPS.md) lists the sources, their licences and what is made up.
 - After each flight you get a mark for every part of it, a list of what happened and when, and your approach drawn against the ideal path.
 
 Press **K** in flight for every key. The career and the daily storm keep their own flight model, so scores and the world board are unchanged. Every flight now starts in the pilot's seat; Settings can change that.
@@ -68,6 +69,10 @@ The tables are created on first use. Without a database the game still plays, an
 | `jet.js` | The simulator's flight model, autopilot, co-pilot, places and weather. No graphics |
 | `surfaces.js` | Ground, leaf, cloud and light textures, painted by the game as it opens. Nothing extra to download |
 | `world.js` | Everything drawn in 3D outside: aircraft, land, sea, sky, storms, film effects |
+| `realmap.js` | Loads the real places from `maps/` and draws their airports, roads and houses |
+| `airport.js` | The opening screen: a working Lagos airport, seen from one part after another |
+| `maps/` | One packed map for each place, and the credits page |
+| `tools/` | Makes the files in `maps/` from the open data |
 | `cockpit.js` | The flight deck: windows, panels, live screens, moving controls |
 | `hands.js` | The small live pictures: the captain's hands and the co-pilot who signals |
 | `school.js` | The exercises, the co-pilot's signals and how a flight is marked. No graphics |
@@ -83,6 +88,8 @@ The tables are created on first use. Without a database the game still plays, an
 - **Routes and weather:** edit `STAGES` in `sim.js`.
 - **Aircraft handling and unlocks:** edit `PLANES` in `sim.js`. Their shapes and colours are in `SHAPE` in `world.js`.
 - **Simulator places, weather and flights:** edit `PLACES`, `WEATHER` and `BEGIN` in `jet.js`. The aircraft's numbers are in `AC` at the top.
+- **Real maps:** edit `tools/places.json` and run `tools/bake.py`, as MAPS.md explains.
+- **Opening screen:** each scene is one function in `airport.js`.
 - **Exercises:** edit `EXERCISES` in `school.js`. The pass mark is `PASS`, and `debrief` holds the marking.
 - **Light and mood of each weather type:** edit `LOOKS` in `world.js`.
 
@@ -91,7 +98,7 @@ The tables are created on first use. Without a database the game still plays, an
 - Progress is saved in the browser, and online too once a captain signs in.
 - The daily storm is generated from the date, so every player gets the same one.
 - Challenge codes are worked out in the browser, so they can be faked. The world board can't be faked that way.
-- All textures are made in code, so there are no outside pictures to license.
+- All textures are made in code, so there are no outside pictures to license. The map data has its own licences and must keep its credit: see MAPS.md.
 - On Automatic, the picture steps down by itself when a machine can't keep up (`STEPS` in `game.js`) and starts near that level next time.
 - **When you publish a change, raise the version number in `index.html`:** `data-v` on the first line and every `?v=` on the script line, all to the same number. Players with an old tab open are then moved to the new version, and nobody gets a mix of old and new files.
 - With a mouse, the control wheel and thrust levers sit together in the middle, and rolling the mouse wheel moves the thrust while you steer. With touch, one sits at each edge.
