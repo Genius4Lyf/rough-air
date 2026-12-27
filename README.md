@@ -93,4 +93,6 @@ The tables are created on first use. Without a database the game still plays, an
 - Challenge codes are worked out in the browser, so they can be faked. The world board can't be faked that way.
 - All textures are made in code, so there are no outside pictures to license.
 - On Automatic, the picture steps down by itself when a machine can't keep up (`STEPS` in `game.js`) and starts near that level next time.
+- **When you publish a change, raise the version number in `index.html`:** `data-v` on the first line and every `?v=` on the script line, all to the same number. Players with an old tab open are then moved to the new version, and nobody gets a mix of old and new files.
+- With a mouse, the control wheel and thrust levers sit together in the middle, and rolling the mouse wheel moves the thrust while you steer. With touch, one sits at each edge.
 - three.js 0.160.0 and the Saira typeface load from jsDelivr.

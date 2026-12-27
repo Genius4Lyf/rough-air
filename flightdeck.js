@@ -6,7 +6,8 @@ RA.makeSim=function(X){
   const{$,S,snd,save,esc,coarse,inp}=X,fmt=n=>Math.round(n).toLocaleString('en-US'),touchy=()=>document.body.classList.contains('touch');
   const C=Object.assign({level:'new',begin:'full',place:'lagos',weather:'calm',weight:'mid',fail:'none'},S.sim||{});
   const WEIGHT={light:[54000,'Light'],mid:[63000,'Medium'],heavy:[74000,'Heavy']},FAIL={none:'Nothing',v1:'Engine quits on the runway',climb:'Engine quits in the climb',both:'Both engines quit'};
-  let s=null,crew=null,keys={},T0={},said={},tip=null,drag=null,holds={},banner='',lastTask='',alertsOff=0,tour=0,tourT=0,helpOn=true,over=0,ex=null,watch=false,F={},run=null,sig=null,sigT=0,sigL=0,hands=null,ended=false,flown=0,pad={x:0,y:0,id:null,t:null},spOn=false; // ex: the exercise being flown, null for a free flight. F: the settings of this flight
+  let s=null,crew=null,keys={},T0={},said={},tip=null,drag=null,holds={},banner='',lastTask='',alertsOff=0,tour=0,tourT=0,helpOn=true,over=0,ex=null,watch=false,F={},run=null,sig=null,sigT=0,sigL=0,hands=null,ended=false,flown=0,pad={x:0,y:0,id:null,t:null},hand=false,spOn=false; // hand: the mouse was last on the hand controls, so the co-pilot words things for it
+  // ex: the exercise being flown, null for a free flight. F: the settings of this flight
   const guided=()=>C.level==='new',back=()=>S.back==null?(guided()?!!S.inv:true):!!S.back; // back: pulling (arrow down) raises the nose
   const keep=()=>{S.sim={...C};save()};
   const pit=()=>X.view().pit;
@@ -75,7 +76,7 @@ RA.makeSim=function(X){
   }
   const MAP={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'u',ArrowDown:'d',KeyA:'rl',KeyD:'rr',KeyW:'t',KeyS:'b',PageUp:'t',PageDown:'b',KeyB:'brake',Space:'brake',KeyX:'rev',Comma:'tn',Period:'tp',Home:'tp',End:'tn'};
   const VIEW={Digit1:'main',Digit2:'panel',Digit3:'auto',Digit4:'stand',Digit5:'over',Digit6:'left',Digit7:'right'};
-  function key(e,down){const k=MAP[e.code];if(k){keys[k]=down?1:0;if(down)e.preventDefault();return true}if(!down)return false;if(e.repeat&&!/^(KeyF|KeyV)$/.test(e.code)&&!/Bracket|Minus|Equal/.test(e.code))return true;
+  function key(e,down){const k=MAP[e.code];if(k){keys[k]=down?1:0;if(/^([udlrtb]|rl|rr)$/.test(k))hand=false;if(down)e.preventDefault();return true}if(!down)return false;if(e.repeat&&!/^(KeyF|KeyV)$/.test(e.code)&&!/Bracket|Minus|Equal/.test(e.code))return true;
     if(VIEW[e.code]){pit().view_(VIEW[e.code]);X.view().mode=1;return true}
     const f={KeyG:()=>act('gear'),KeyF:()=>act('flap',e.shiftKey?-1:1),KeyV:()=>act('flap',-1),Slash:()=>act('speedbrake'),KeyP:()=>act('park'),KeyT:()=>act('at'),KeyZ:()=>act('ap'),KeyO:()=>{if(guided()&&!s.ground&&!crew.auto&&run.told==null){if(s.begin!=='basics'){say('Going around. I’ll bring you back to 8 miles for another try.',3);reposition(8)}}else act('n1')},KeyJ:marker,KeyL:()=>act('app'),KeyU:()=>act('autobrake',1),KeyN:()=>{const o=pit().o;o.range={5:10,10:20,20:5}[o.range]},KeyY:()=>act('yoke'),KeyC:X.camera,KeyE:handOver,KeyH:()=>hud(!helpOn),KeyM:()=>card(!spOn),KeyI:full,KeyK:()=>keysOn(),Escape:()=>$('kb').hidden?X.pause(true):keysOff()}[e.code];if(f){f();e.preventDefault();return true}return false}
   function marker(){const o=pit().o;o.fpv=!o.fpv;S.fpv=o.fpv?1:0;save();chips()}
@@ -85,7 +86,8 @@ RA.makeSim=function(X){
   function hud(on){helpOn=on;document.body.classList.toggle('nohelp',!on);setInset();if(!on)say('Press H to bring the dashboard back',3)}
   function card(on){spOn=on;$('spc').hidden=!on;$('bSp').setAttribute('aria-pressed',on);if(on){$('spc').innerHTML=klass.speeds(s.mass,s.flapSel);spF=s.flapSel}}let spF=-1;
   function full(){const d=document,e=d.documentElement;try{if(d.fullscreenElement||d.webkitFullscreenElement)(d.exitFullscreen||d.webkitExitFullscreen).call(d);else(e.requestFullscreen||e.webkitRequestFullscreen).call(e)}catch(x){}}
-  function chips(){const T=touchy(),b=back(),w=(id,d,k,x)=>{$(id).querySelector(`[data-d=${d}]`).textContent=T?x:k+' '+x};w('padY','u','↑',b?'nose down':'nose up');w('padY','d','↓',b?'nose up':'nose down');w('padY','l','←','left');w('padY','r','→','right');w('padT','u','W','more');w('padT','d','S','less');$('bSn').textContent=S.snd?'Sound on':'Sound off';$('bFs').hidden=!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);$('bMk').setAttribute('aria-pressed',!!pit().o.fpv);card(spOn)}
+  const seats=()=>{const a=touchy()&&innerWidth>620;if(document.body.classList.contains('apart')!==a){document.body.classList.toggle('apart',a);if(X.view())X.view().rects=null}};
+  function chips(){seats();const T=touchy(),b=back(),w=(id,d,k,x)=>{$(id).querySelector(`[data-d=${d}]`).textContent=T?x:k+' '+x};w('padY','u','↑',b?'nose down':'nose up');w('padY','d','↓',b?'nose up':'nose down');w('padY','l','←','left');w('padY','r','→','right');w('padT','u','W','more');w('padT','d','S','less');$('bSn').textContent=S.snd?'Sound on':'Sound off';$('bFs').hidden=!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen);$('bMk').setAttribute('aria-pressed',!!pit().o.fpv);card(spOn)}
   // ---------------------------------------------------------------- hands
   const curve=v=>Math.sign(v)*Math.pow(Math.abs(v),1.4);let mv={x:0,y:0};const ctl={};
   function read(dt){
@@ -101,22 +103,27 @@ RA.makeSim=function(X){
     return ctl}
   // ---------------------------------------------------------------- looking around and touching controls
   const ndc=e=>[e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2];
-  function pdown(e){ // returns true when the pointer is ours, false to let the flying stick have it
+  function pdown(e){if(e.pointerType==='mouse'&&!coarse&&touchy()){document.body.classList.remove('touch');chips()}else if(e.pointerType!=='mouse'){hand=false;if(document.body.classList.contains('apart')!==(touchy()&&innerWidth>620))chips()} // returns true when the pointer is ours, false to let the flying stick have it
     if(e.target.closest('button,.scr,#kb,a,#xd'))return true;const z=X.view().ck&&pit().pick(...ndc(e));
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,z,moved:0,t:performance.now()};return true}
-  // the two pads: the wheel springs back when you let go, the levers stay where you leave them
-  {const P=$('padY'),Q=$('padT');P.addEventListener('pointerdown',e=>{if(!s||s.over||pad.id!=null)return;pad.id=e.pointerId;pad.ox=e.clientX;pad.oy=e.clientY;pad.R=Math.max(40,Math.min(P.offsetWidth||200,P.offsetHeight||170)*.36);pad.x=pad.y=0;try{P.setPointerCapture(e.pointerId)}catch(x){}});
-    Q.addEventListener('pointerdown',e=>{if(!s||s.over||pad.t!=null)return;pad.t=e.pointerId;pad.ty=e.clientY;pad.t0=s.lever[0];pad.dn=false;try{Q.setPointerCapture(e.pointerId)}catch(x){}});
-    addEventListener('pointermove',e=>{if(e.pointerId===pad.id){pad.x=clamp((e.clientX-pad.ox)/pad.R,-1,1);pad.y=clamp((e.clientY-pad.oy)/pad.R,-1,1)}if(e.pointerId===pad.t&&s){const v=clamp(pad.t0+(pad.ty-e.clientY)/((Q.offsetHeight||170)*.62),0,1);if(Math.abs(v-inp.thr)>.004||v===0){pad.dn=v<inp.thr-.02||v<.05&&pad.t0>.3;if(s.at&&!guided()){s.at=false;s.atm='';s.ev('at',{on:false})}inp.thr=v}}});
-    const off=e=>{if(e.pointerId===pad.id){pad.id=null;pad.x=pad.y=0}if(e.pointerId===pad.t){pad.t=null;pad.dn=false}};addEventListener('pointerup',off);addEventListener('pointercancel',off)}
+  // the two pads: the wheel springs back when you let go, the levers stay where you leave them.
+  // a thumb steers from wherever it lands. A mouse steers from the middle of the wheel, so holding it on "left" turns left
+  const steer=e=>{const f=(d,z=pad.c?8:0)=>clamp(Math.sign(d)*Math.max(0,Math.abs(d)-z)/pad.R,-1,1);pad.x=f(e.clientX-pad.ox);pad.y=f(e.clientY-pad.oy)};
+  {const P=$('padY'),Q=$('padT');P.addEventListener('pointerdown',e=>{if(!s||s.over||pad.id!=null)return;hand=e.pointerType==='mouse';pad.id=e.pointerId;pad.ox=e.clientX;pad.oy=e.clientY;pad.R=Math.max(40,Math.min(P.offsetWidth||200,P.offsetHeight||170)*.36);pad.x=pad.y=0;pad.c=hand;if(hand){const q=P.getBoundingClientRect();pad.ox=q.left+q.width/2;pad.oy=q.top+q.height/2;steer(e)}try{P.setPointerCapture(e.pointerId)}catch(x){}});
+    Q.addEventListener('pointerdown',e=>{if(!s||s.over||pad.t!=null)return;hand=e.pointerType==='mouse';pad.mv=0;pad.t=e.pointerId;pad.ty=e.clientY;pad.t0=s.lever[0];pad.dn=false;try{Q.setPointerCapture(e.pointerId)}catch(x){}});
+    addEventListener('pointermove',e=>{if(e.pointerId===pad.id)steer(e);if(e.pointerId===pad.t&&s){if(Math.abs(e.clientY-pad.ty)>5)pad.mv=1;if(pad.mv&&s.at&&guided()&&!s.ground){push(inp.thr);return}const v=clamp(pad.t0+(pad.ty-e.clientY)/((Q.offsetHeight||170)*.62),0,1);if(Math.abs(v-inp.thr)>.004||v===0){pad.dn=v<inp.thr-.02||v<.05&&pad.t0>.3;if(s.at&&!guided()){s.at=false;s.atm='';s.ev('at',{on:false})}inp.thr=v}}});
+    const off=e=>{if(e.pointerId===pad.id){pad.id=null;pad.x=pad.y=0}if(e.pointerId===pad.t){if(!pad.mv&&e.type==='pointerup'&&s){const q=Q.getBoundingClientRect(),up=e.clientY<q.top+q.height/2;push(up&&guided()&&s.phase==='roll'&&!s.toga?.6:inp.thr+(up?.1:-.1))}pad.t=null;pad.dn=false}};addEventListener('pointerup',off);addEventListener('pointercancel',off)}
+  // one mouse can hold only one of the two, so rolling its wheel moves the levers, even with the other hand control held
+  function push(v){if(!s||s.over||crew.auto)return;const on=s.at&&guided()&&!s.ground;if(on){if(every('atmsg',14))say('The automatic throttle is holding the speed. You only need the wheel.',3.5);return}
+    v=clamp(v,0,1);if(guided()&&s.phase==='roll'&&s.toga){pad.sc=v<inp.thr?(pad.sc||0)+inp.thr-v:0;if(pad.sc>.24){pad.sc=0;act('stop')}return}if(s.at&&!guided()){s.at=false;s.atm='';s.ev('at',{on:false})}inp.thr=v}
   function pmove(e){if(drag&&e.pointerId===drag.id){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);if(drag.moved>6){const P=pit(),k=1.9/innerHeight/P.look.zoom;if(drag.z&&drag.z.userData.id==='thrust'){inp.thr=clamp(inp.thr-dy/170,0,1);if(s.at&&!guided()){s.at=false;s.atm=''}else if(guided()&&s.phase!=='roll'){}}else P.turn(-dx*k,dy*k)}drag.x=e.clientX;drag.y=e.clientY;return true}
     if(e.pointerType==='mouse'&&X.view().ck&&!e.target.closest('button,.scr,#kb')){mv.e=[e.clientX,e.clientY,...ndc(e)];mv.due=1}else tipOff();return false}
   function pup(e){if(drag&&e.pointerId===drag.id){if(drag.moved<9&&drag.z){const u=drag.z.userData;if(u.act)u.act(u.side);showTip(drag.z,e.clientX,e.clientY,2.6)}drag=null;return true}return false}
-  function wheel(e){const z=mv.e&&X.view().ck&&pit().pick(mv.e[2],mv.e[3]),d=e.deltaY<0?1:-1;if(z&&z.userData.act&&!/^(pfd|nd|eic|low|gear|park|ap|yoke)/.test(z.userData.id))z.userData.act(d*(e.shiftKey?10:1));else pit().zoomBy(d>0?1.09:1/1.09);return true}
+  function wheel(e){if(pad.id!=null||pad.t!=null||e.target.closest&&e.target.closest('#xd')){const px=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);if(px)push(inp.thr-clamp(px/100,-1,1)*(guided()&&s.phase==='roll'?.12:.05));return true}const z=mv.e&&X.view().ck&&pit().pick(mv.e[2],mv.e[3]),d=e.deltaY<0?1:-1;if(z&&z.userData.act&&!/^(pfd|nd|eic|low|gear|park|ap|yoke)/.test(z.userData.id))z.userData.act(d*(e.shiftKey?10:1));else pit().zoomBy(d>0?1.09:1/1.09);return true}
   const tipOff=()=>{$('tip').hidden=true;tip=null;document.body.style.cursor=''};
   function showTip(z,x,y,d){const u=z.userData,t=$('tip');t.innerHTML=`<b>${esc(u.label)}</b><span>${esc(u.help||'')}</span>`;t.hidden=false;const w=t.offsetWidth||230,h=t.offsetHeight||60;t.style.left=clamp(x+16,8,innerWidth-w-8)+'px';t.style.top=clamp(y-h-14,8,innerHeight-h-8)+'px';tip=z;T0.tip=d?s.t+d:0;document.body.style.cursor=u.act?'pointer':''}
   // ---------------------------------------------------------------- the lesson
-  const K=(k,t)=>touchy()?t:k,up=()=>K(back()?'Hold the down arrow':'Hold the up arrow',back()?'Drag the wheel down':'Drag the wheel up'),down=()=>K(back()?'Hold the up arrow':'Hold the down arrow',back()?'Drag the wheel up':'Drag the wheel down');
+  const K=(k,t)=>touchy()?t:k,H=(k,t)=>touchy()||hand?t:k,up=()=>H(back()?'Hold the down arrow':'Hold the up arrow',back()?'Drag the wheel down':'Drag the wheel up'),down=()=>H(back()?'Hold the up arrow':'Hold the down arrow',back()?'Drag the wheel up':'Drag the wheel down');
   const TOUR=[['pfd','Your main screen','Speed is on the left, height is on the right. The blue half is sky, the brown half is ground.'],['nd','Your map','You are the white triangle at the bottom. Follow the pink line.'],['eic','Engines and fuel','Both dials show how hard the engines are working. Warnings appear here too.'],[null,'Look around',K('Drag with the mouse to look around. Keys 1 to 7 jump between views, and 1 brings you back.','Drag the picture to look around. View brings you back.')],['ap','The autopilot','It can fly for you. Press E any time, or Co-pilot flies below, and I will do the flying.']];
   // the first lesson: one skill at a time, each waits until it has been done
   let bas=0,basT=0,basS=null;
@@ -127,9 +134,9 @@ RA.makeSim=function(X){
       ['Now let go','The plane keeps the climb you gave it. The big number on the right of the screen is your height.','pfd',()=>basT>6],
       ['Come down',dn+' until you’re going down gently, then let go.','pfd',()=>s.vsFpm<-350&&basT>3],
       ['Level off',up()+' in short taps until your height stops changing.','pfd',()=>Math.abs(s.vsFpm)<220&&basT>2.5&&(b.k=(b.k||0)+dt)>1.6||((Math.abs(s.vsFpm)>=220)&&(b.k=0),false)],
-      ['Turn left',K('Hold the left arrow','Drag the wheel left')+'. The plane banks, and the nose follows. Turn 30 degrees.','nd',()=>angDiff(b.h,s.h)>30*DEG],
+      ['Turn left',H('Hold the left arrow','Drag the wheel left')+'. The plane banks, and the nose follows. Turn 30 degrees.','nd',()=>angDiff(b.h,s.h)>30*DEG],
       ['Let go to level the wings','It rolls upright on its own. The horizon in the window should be flat.','',()=>lv&&basT>2.5],
-      ['Turn right',K('Hold the right arrow','Drag the wheel right')+' until you’ve turned back the other way.','nd',()=>angDiff(s.h,b.h)>30*DEG],
+      ['Turn right',H('Hold the right arrow','Drag the wheel right')+' until you’ve turned back the other way.','nd',()=>angDiff(s.h,b.h)>30*DEG],
       ['The green marker','It shows where you’re really going. Keep it on the horizon to stay level, and on the runway to land there.','',()=>lv&&basT>10],
       ['Hand it over',K('Press E and I’ll take the controls. Do that any time you want a rest.','Tap Co-pilot flies and I’ll take the controls.'),'ap',()=>crew.auto||basT>20]];
     if(bas>=L.length){if(!s.over){s.over=true;s.phase='done';s.result='lesson';run.end='lesson';ended=true;say('Good flying. That’s the first lesson done.',3,true);X.end(1.8)}return['Lesson done','Next, try a landing.',null]}
@@ -138,20 +145,20 @@ RA.makeSim=function(X){
     const S_=s.speeds,g=(s.L.route||[])[crew.k],r=s.ralt,d=crew.d||0,n=crew.next!=null?AC.flaps[crew.next]:0;
     if(s.begin==='basics'&&!(crew.auto&&bas<9))return basics(0);
     if(run.told!=null&&!crew.auto){if(run.ex.goal==='around'){if(run.power==null)return['Go around',K('Press O for','Tap')+' full power, then raise the nose.','thrust','Full power',()=>act('n1')];if(crew.task!=='gearup')return s.ralt<900?['Nose up',up()+' and climb away. I’ll look after the speed.',null]:['Climbing away','Hold it there until 1,500 feet.',null]}
-      else if(s.ground)return s.lever[0]>.12?['Stop',K('Hold S to close the thrust.','Pull the thrust levers down.')+' We’re not fast enough to go.','thrust','Close the thrust',()=>act('stop')]:['Brake',K('Hold B to brake','Hold Brakes')+' and keep to the centre line.','brake','Brake','hold:brake']}
+      else if(s.ground)return s.lever[0]>.12?['Stop',H('Hold S to close the thrust.','Pull the thrust levers down.')+' We’re not fast enough to go.','thrust','Close the thrust',()=>act('stop')]:['Brake',K('Hold B to brake','Hold Brakes')+' and keep to the centre line.','brake','Brake','hold:brake']}
     if(crew.auto)return['I’m flying',s.ground&&s.phase==='roll'?'Watch the speed on the left screen. We lift off at '+S_.vr+' knots.':g&&g.leg!=='final'?'Sit back and look around. Take it back whenever you like.':s.phase==='rollout'?'Slowing down on the runway.':'Lining up with the runway. Watch how the speed and height come down together.',null,'Give me control',handOver];
-    if(s.phase==='roll'){if(!s.toga)return['Ready to go',K('Hold W to push the thrust levers forward.','Push the thrust levers up.')+' I’ll hold the speed after that.','thrust','Take-off power',()=>act('n1')];
-      if(s.ias<S_.vr-3)return[Math.round(s.ias)+' knots',`Stay on the white centre line with ${K('the left and right arrows','the wheel')}. We lift off at ${S_.vr}.`,'pfd'];return['Rotate',up()+' to raise the nose. Let go once the ground drops away.',null]}
+    if(s.phase==='roll'){if(!s.toga)return['Ready to go',H('Hold W, or drag the thrust levers up.','Drag the thrust levers up.')+' I’ll hold the speed after that.','thrust','Take-off power',()=>act('n1')];
+      if(s.ias<S_.vr-3)return[Math.round(s.ias)+' knots',`Stay on the white centre line with ${H('the left and right arrows','the wheel')}. We lift off at ${S_.vr}.`,'pfd'];return['Rotate',up()+' to raise the nose. Let go once the ground drops away.',null]}
     if(s.phase==='rollout')return s.gs>30?['You’re down','Keep to the centre line. '+K('Hold B to brake.','Hold the Brake button.'),null,'Brake','hold:brake']:['Nicely done','Keep braking until we stop.',null,'Brake','hold:brake'];
     const t=crew.task;if(t==='gearup')return['Wheels up','We’re climbing. '+K('Press G to raise the wheels.','Raise the wheels.'),'gear','Raise the wheels',()=>act('gear')];
     if(t==='geardown')return['Wheels down',K('Press G to lower the wheels.','Lower the wheels.')+' They also help us slow down.','gear','Lower the wheels',()=>act('gear')];
     if(t==='flapup')return[n?'Flaps '+n:'Flaps up','We’re fast enough now. '+K('Press V to bring the flaps in.','Bring the flaps in.'),'flap',n?'Flaps '+n:'Flaps up',()=>act('flap',-1)];
     if(t==='flapdown')return['Flaps '+n,K('Press F.','Lower the flaps.')+' Bigger wings let us fly slower for landing.','flap','Flaps '+n,()=>act('flap',1)];
-    if(!g||g.leg==='final'){if(r<70&&s.gearPos>.9)return['Ease back',K(back()?'Tap the down arrow':'Tap the up arrow',back()?'Drag the wheel down gently':'Drag the wheel up gently')+' and let it settle onto the runway.',null];if(r<450)return['Small moves only','Aim for the wide white blocks. Keep the runway in the middle of the window.',null];
+    if(!g||g.leg==='final'){if(r<70&&s.gearPos>.9)return['Ease back',H(back()?'Tap the down arrow':'Tap the up arrow',back()?'Drag the wheel down gently':'Drag the wheel up gently')+' and let it settle onto the runway.',null];if(r<450)return['Small moves only','Aim for the wide white blocks. Keep the runway in the middle of the window.',null];
       if(s.ilsNow&&s.ilsNow.al>1200&&s.ralt>120)return['We’ve missed the runway','No harm done, it happens to everyone. '+K('Press E','Tap below')+' and I’ll bring us round for another go.',null,'Bring us round',handOver];
       const i=s.ilsNow,off=i&&Math.abs(i.loc)>1.2,hi=i&&i.gsOk&&Math.abs(i.gs)>.7;return[(d<1.5?'Nearly there':d.toFixed(0)+' miles to run'),off?`The runway is to your ${i.la>0?'left':'right'}. Turn gently towards it.`:hi?(i.gs>0?'We’re a little high. Lower the nose slightly.':'We’re a little low. Raise the nose slightly.'):(s.next<s.L.gates.length?'Fly through the rings to the runway.':'Keep the runway in the middle of the window.')+' Two white and two red lights beside it mean the height is right.',null]}
     if(crew.round)return['Yours again','Follow the pink line on the map, or let me finish the turn back to the runway.','nd','Bring us round',handOver];
-    if(g.leg==='turn'||g.leg==='base')return['Turn left',K('Hold the left arrow','Drag the wheel left')+' to bank through the rings. Let go and the wings level themselves.',null];
+    if(g.leg==='turn'||g.leg==='base')return['Turn left',H('Hold the left arrow','Drag the wheel left')+' to bank through the rings. Let go and the wings level themselves.',null];
     if(crew.p&&crew.p.d<10.5)return['Coming down','Follow the rings down towards the runway. I’m bringing the speed back.',null];
     if(s.ralt<700||s.airT<16)return['Climbing',up()+' to climb and aim for the white ring. Let go to hold your path.',null];
     if((!ex||ex.id==='whole')&&s.airT>20&&tour<TOUR.length)return TOUR[tour].slice(1).reduce((a,b)=>[...a,b],[]).concat([TOUR[tour][0]]);
@@ -162,7 +169,7 @@ RA.makeSim=function(X){
   function signal(l){
     if(!guided()||crew.auto||s.over)return null;if(s.begin==='basics')return l[0]==='Level off'?((s.wantG??s.gammaI)<-.013?'up':(s.wantG??s.gammaI)>.013?'down':'hold'):POSE[l[0]]||null;
     if(run.told!=null||s.ground||l[3]||l[2])return POSE[l[0]]||null;if(s.t-sigL<.6&&sig!=='ease')return sig;const n=School.steer(s,crew,sig);if(n!==sig)sigL=s.t;return n}
-  const HOW={up:()=>up()+'.',ease:()=>up()+' gently, and let it settle.',down:()=>down()+'.',left:()=>K('Hold the left arrow','Drag the wheel left')+'.',right:()=>K('Hold the right arrow','Drag the wheel right')+'.',level:()=>'Let go. The wings level themselves.',hold:()=>'Let go. That’s just right.'};
+  const HOW={up:()=>up()+'.',ease:()=>up()+' gently, and let it settle.',down:()=>down()+'.',left:()=>H('Hold the left arrow','Drag the wheel left')+'.',right:()=>H('Hold the right arrow','Drag the wheel right')+'.',level:()=>'Let go. The wings level themselves.',hold:()=>'Let go. That’s just right.'};
   const lit=(el,c,on)=>{if(el.classList.contains(c)!==!!on)el.classList.toggle(c,!!on)};
   function coach(dt){
     if(s.begin==='basics')basics(dt);const show=guided()||crew.auto,l=show?lesson():null,was=sig;
@@ -255,7 +262,7 @@ RA.makeSim=function(X){
   // ---------------------------------------------------------------- buttons on screen, and the list of keys
   const keysOn=()=>{$('kb').hidden=false},keysOff=()=>{$('kb').hidden=true};$('kbX').onclick=keysOff;$('bKeys').onclick=keysOn;
   $('bGear').onclick=()=>act('gear');$('bF1').onclick=()=>act('flap',-1);$('bF2').onclick=()=>act('flap',1);$('bAuto').onclick=()=>handOver();$('bEye').onclick=()=>{const o=['main','panel','stand','left','right','out'],P=pit(),V=X.view(),i=V.mode?o.indexOf(P.vn):5,n=o[(i+1)%6];if(n==='out'){X.camera();return}if(!V.mode)X.camera();P.view_(n)};
-  $('hud').addEventListener('click',e=>{const b=e.target.closest('button');b&&b.blur()});$('bSp').onclick=()=>card(!spOn);$('bMk').onclick=marker;$('bSn').onclick=()=>{X.sound();chips()};$('bFs').onclick=full;$('bPa').onclick=()=>X.pause(true);$('bSb').onclick=()=>act('speedbrake');addEventListener('resize',()=>setInset());
+  $('hud').addEventListener('click',e=>{const b=e.target.closest('button');b&&b.blur()});$('bSp').onclick=()=>card(!spOn);$('bMk').onclick=marker;$('bSn').onclick=()=>{X.sound();chips()};$('bFs').onclick=full;$('bPa').onclick=()=>X.pause(true);$('bSb').onclick=()=>act('speedbrake');addEventListener('resize',()=>{seats();setInset()});
   const hold=(b,k)=>{const on=e=>{e.preventDefault();const q=typeof k==='function'?k():k;if(q){holds[q]=1;b.dataset.on=q}},off=()=>{if(b.dataset.on)holds[b.dataset.on]=0;b.dataset.on=''};b.addEventListener('pointerdown',on);for(const t of['pointerup','pointercancel','pointerleave'])b.addEventListener(t,off)};hold($('bBr'),'brake');hold($('bRv'),'rev');hold($('cB_'),()=>$('cB_').dataset.hold);
   const api={setup:p=>klass.open(p),up:klass.up,klass,idle,panes,go,get hands(){return hands},get run(){return run},setInset,instructor,fresh,begin,read,step,frame,results,key,pdown,pmove,pup,wheel,handOver,act,cfg,C,release(){for(const k in keys)keys[k]=0;holds={};drag=null},leave(){clearTimeout(pvT);demo=false;document.body.classList.remove('simu','guided','nohelp');$('spc').hidden=true;$('pause').classList.remove('two');if(X.view())X.view().inset(0,0);if(X.view())pit().hint(null);tipOff();$('coach').hidden=true;keysOff()},get s(){return s},get crew(){return crew},ctl};return api
 };
