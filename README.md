@@ -109,3 +109,13 @@ The tables are created on first use. Without a database the game still plays, an
 `pilots.js` puts the captain and the co-pilot in the cockpit. Each arm bends at the elbow to reach whatever the hand is working. `flightdeck.js` decides who has a hand where (`limbs`): the captain's left hand holds the wheel, and the right hand is on the thrust levers from the start of the take-off to V1, on the wheel after that, and back on the levers for the approach. The pilot who is not flying moves the wheels and flaps. The small pictures in `hands.js` follow the same rule, so there is only ever one right hand.
 
 The outside camera is `view.swing(turn, tilt, distance)` in `world.js`.
+
+## The voices in the cockpit
+
+Three voices, as in a real 737: the co-pilot, the aircraft's own warning voice, and the tower. Who says what, and how urgent it is, is in `voice.js`.
+Only one speaks at a time. A warning cuts in on a call, a call cuts in on teaching, and a new height replaces an old one.
+
+- `node tools/voice.js script script.txt` writes the text to record, with the pauses in it.
+- `node tools/voice.js cut <folder>` cuts the recordings into clips, evens out their loudness and packs them into `voice/`. It needs `ffmpeg`, and says which lines to check by ear.
+
+A line with no clip is read by the browser's own voice. The tower stays quiet until it has clips. Nothing is sent to a voice service while anyone plays.
