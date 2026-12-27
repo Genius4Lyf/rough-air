@@ -119,3 +119,5 @@ Only one speaks at a time. A warning cuts in on a call, a call cuts in on teachi
 - `node tools/voice.js cut <folder>` cuts the recordings into clips, evens out their loudness and packs them into `voice/`. It needs `ffmpeg`, and says which lines to check by ear.
 
 A line with no clip is read by the browser's own voice. The tower stays quiet until it has clips. Nothing is sent to a voice service while anyone plays.
+
+The recordings were made with ElevenLabs on a paid plan: Muyiwa is the co-pilot and Vector is the aircraft. They are computer-made voices.
