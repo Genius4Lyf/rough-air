@@ -222,7 +222,7 @@ RA.makeSim=function(X){
     if(s.phase==='air'&&(s.begin==='full'||s.begin==='circuit')&&s.airT>2.5&&s.vsFpm>300&&r>35)once('pos',()=>snd.say('pos'));
     if(s.phase==='air'&&s.vsFpm<-150&&s.airT>25){for(const h of[2500,1000,500,400,300,200,100,50,40,30,20,10])if(!(guided()&&!crew.auto&&(h===400||h===300||h===40||h===30))&&r<h&&r>h-(h>100?90:h>50?30:9)&&s.gearPos>.5||h===2500&&r<h&&r>2300)once('h'+h,()=>snd.say(h===200&&F.weather==='fog'&&!guided()?'min':'h'+h))}
     if(r>600&&s.vsFpm>300)for(const h of[500,400,300,200,100,50,40,30,20,10,1000])delete said['h'+h];
-    if(!s.toga)delete said.pos2;else if(s.phase==='air'&&s.airT>30&&s.vsFpm>300)once('pos2',()=>snd.say('pos'));if(s.phase==='air'&&F.weather==='fog'&&r<255&&r>205&&s.vsFpm<0)once('see',()=>snd.say('insight'));
+    if(!s.toga){delete said.pos2;if(!s.ground)said.off=1}else if(said.off&&s.phase==='air'&&s.vsFpm>300)once('pos2',()=>snd.say('pos'));if(s.phase==='air'&&F.weather==='fog'&&r<255&&r>205&&s.vsFpm<0)once('see',()=>snd.say('insight'));
     if(s.phase==='rollout'){if(T0.dn==null)T0.dn=s.t;if(s.spoiler>.6)once('sb',()=>snd.say('sbup'));else if(s.t-T0.dn>1.8&&s.gs>25&&!guided())once('sb',()=>snd.say('sbno'));if(s.rev>.9)once('rev',()=>snd.say('rev'));if(s.ias<62)once('60',()=>snd.say('60'))}
     // warnings, worst first
     const A=[],R='#ff3b2e',Y='#ffb02e',W=[];const near=s.ilsNow&&s.ilsNow.dist<4&&Math.abs(s.ilsNow.loc)<4,ld=s.gearPos>.9&&s.flapSel>=5;let pull=false;

@@ -79,7 +79,7 @@ class Voice{
       const u=new SpeechSynthesisUtterance(l.words);if(this.v)u.voice=this.v;u.lang='en-US';u.rate=1.25;u.pitch={mate:.95,plane:.6,tower:.8}[l.who];u.volume=1;u.onend=()=>{if(this.now===n)n.left=Math.min(n.left,.12)};n.u=u;y.cancel();y.speak(u)}catch(e){this.now=null}}
   // the headset, the cockpit speaker and the radio each colour a voice differently
   room(who,a){const R=this.rooms||(this.rooms={});if(R[who])return R[who];const c=a.c,F=(type,f,q,g)=>{const b=c.createBiquadFilter();b.type=type;b.frequency.value=f;if(q!=null)b.Q.value=q;if(g!=null)b.gain.value=g;return b},
-      ch={mate:[F('highpass',110,.7),F('peaking',2600,.8,2.5)],plane:[F('highpass',260,.7),F('lowpass',5200,.7),F('peaking',1700,1,3)],tower:[F('highpass',420,.8),F('lowpass',2900,.9),F('peaking',1500,1,5)]}[who],g=c.createGain();g.gain.value={mate:1.5,plane:1.6,tower:1.35}[who];
+      ch={mate:[F('highpass',110,.7),F('peaking',2600,.8,2.5)],plane:[F('highpass',260,.7),F('lowpass',5200,.7),F('peaking',1700,1,3)],tower:[F('highpass',420,.8),F('lowpass',2900,.9),F('peaking',1500,1,5)]}[who],g=c.createGain();g.gain.value={mate:1.9,plane:1.7,tower:1.6}[who];
     ch.reduce((x,y)=>(x.connect(y),y));ch[ch.length-1].connect(g);g.connect(a.out);return R[who]=ch[0]}
 }
 RA.Voice=Voice;RA.VoiceLines={TAKES,LINES,guess};
