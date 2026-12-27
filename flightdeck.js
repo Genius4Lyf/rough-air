@@ -140,7 +140,7 @@ RA.makeSim=function(X){
     if(run.told!=null&&!crew.auto){if(run.ex.goal==='around'){if(run.power==null)return['Go around',K('Press O for','Tap')+' full power, then raise the nose.','thrust','Full power',()=>act('n1')];if(crew.task!=='gearup')return s.ralt<900?['Nose up',up()+' and climb away. I’ll look after the speed.',null]:['Climbing away','Hold it there until 1,500 feet.',null]}
       else if(s.ground)return s.lever[0]>.12?['Stop',K('Hold S to close the thrust.','Pull the thrust levers down.')+' We’re not fast enough to go.','thrust','Close the thrust',()=>act('stop')]:['Brake',K('Hold B to brake','Hold Brakes')+' and keep to the centre line.','brake','Brake','hold:brake']}
     if(crew.auto)return['I’m flying',s.ground&&s.phase==='roll'?'Watch the speed on the left screen. We lift off at '+S_.vr+' knots.':g&&g.leg!=='final'?'Sit back and look around. Take it back whenever you like.':s.phase==='rollout'?'Slowing down on the runway.':'Lining up with the runway. Watch how the speed and height come down together.',null,'Give me control',handOver];
-    if(s.phase==='roll'){if(!s.toga)return['Ready for take-off',K('Hold W to push the thrust levers forward.','Push the thrust levers up.')+' I’ll hold the speed after that.','thrust','Take-off power',()=>act('n1')];
+    if(s.phase==='roll'){if(!s.toga)return['Ready to go',K('Hold W to push the thrust levers forward.','Push the thrust levers up.')+' I’ll hold the speed after that.','thrust','Take-off power',()=>act('n1')];
       if(s.ias<S_.vr-3)return[Math.round(s.ias)+' knots',`Stay on the white centre line with ${K('the left and right arrows','the wheel')}. We lift off at ${S_.vr}.`,'pfd'];return['Rotate',up()+' to raise the nose. Let go once the ground drops away.',null]}
     if(s.phase==='rollout')return s.gs>30?['You’re down','Keep to the centre line. '+K('Hold B to brake.','Hold the Brake button.'),null,'Brake','hold:brake']:['Nicely done','Keep braking until we stop.',null,'Brake','hold:brake'];
     const t=crew.task;if(t==='gearup')return['Wheels up','We’re climbing. '+K('Press G to raise the wheels.','Raise the wheels.'),'gear','Raise the wheels',()=>act('gear')];
@@ -169,7 +169,7 @@ RA.makeSim=function(X){
     if(show){if(TOUR[tour]&&l[0]===TOUR[tour][1]){tourT+=dt;if(tourT>9){tour++;tourT=0}}
       if((sigT-=dt)<=0||l[0]!==coach.l){sigT=.1;coach.l=l[0];sig=signal(l)}if(sig!==was&&sig&&sig!=='hold')snd.tone(sig==='level'?520:660,.07,.05,'triangle');
       const own=sig&&!s.ground&&s.begin!=='basics'&&run.told==null&&!l[3]&&!l[2],q=own&&School.SIGNALS[sig],D=crew.d||0,T=q?q.words:l[0],x=q?HOW[sig]()+(l[0]==='Small moves only'||l[0]==='Ease back'?(sig==='ease'?'':' Aim for the wide white blocks.'):D>.6?' '+(D<1.5?'Nearly there.':Math.round(D)+' miles to run.'):''):l[1];
-      const lab=l[3]||'',k=T+x+lab;if(k!==shown){shown=k;$('cT_').textContent=T;$('cX').textContent=x;const b=$('cB_');b.hidden=!lab;b.textContent=lab;b.onclick=typeof l[4]==='function'?l[4]:null;b.dataset.hold=typeof l[4]==='string'?l[4].slice(5):''}}
+      const lab=l[3]||'',k=T+x+lab;if(k!==shown){shown=k;X.view().rects=null;$('cT_').textContent=T;$('cX').textContent=x;const b=$('cB_');b.hidden=!lab;b.textContent=lab;b.onclick=typeof l[4]==='function'?l[4]:null;b.dataset.hold=typeof l[4]==='string'?l[4].slice(5):''}}
     else sig=null;
     $('coach').hidden=!show||!helpOn;pit().hint(show&&helpOn&&X.view().ck?l[2]||null:null);$('bAuto').textContent=crew.auto?'Give me control':'Co-pilot flies';
     // light up what the hand should do, and what it is doing

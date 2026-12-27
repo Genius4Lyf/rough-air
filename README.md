@@ -6,10 +6,13 @@ A cinematic airliner game that runs in the browser, on desktop and phone. Fly pa
 
 **Flight simulator** on the menu puts you in the left-hand seat of the Kite 220, which flies like a Boeing 737-800. It is a game and is not approved for pilot training.
 
-- **New to flying:** a co-pilot says what to do next, lights up the control to use, holds the plane steady when you let go, and can take over at any time. It starts with a short first lesson.
+- **Nineteen exercises** in four groups, in the order they are taught: first flights, four airfields, bad weather, and when things go wrong. Each has a short brief, the speeds, and a co-pilot who can show it before you try. 80% passes, and the next one is marked for you.
+- **Free flight** lets you pick the place, the weather, the weight and what goes wrong.
+- **New to flying:** a co-pilot shows every move with a hand signal and one short order, lights up the control to use, holds the plane steady when you let go, and can take over at any time.
 - **Pilot:** raw controls with trim, flaps, speed brakes, rudder, autobrake, autopilot, autothrottle, ILS approaches, take-off and landing speeds by weight, engine failures and wind.
 - **Pause** has an instructor panel: go back to 8 or 4 miles out, change the wind, or fail an engine.
-- After landing you get your touchdown figures and your approach drawn against the ideal path.
+- **Along the bottom** are your hands on the control wheel and the thrust levers, which you can drag, and the figures that matter: speed against its limits, height, climb, distance, line, path and wind. **H** hides it all, **M** shows the speeds card.
+- After each flight you get a mark for every part of it, a list of what happened and when, and your approach drawn against the ideal path.
 
 Press **K** in flight for every key. The career and the daily storm keep their own flight model, so scores and the world board are unchanged. Every flight now starts in the pilot's seat; Settings can change that.
 
@@ -53,6 +56,7 @@ The tables are created on first use. Without a database the game still plays, an
 |---|---|---|---|
 | Keyboard | Arrow keys | W and S | C camera, Esc pause, R restart |
 | Phone | Drag on the left | Slide on the right | Camera and pause buttons |
+| Phone, simulator | Drag the control wheel | Drag the levers | Drag the picture to look around |
 | Gamepad | Left stick | Triggers | |
 
 ## Files
@@ -64,7 +68,10 @@ The tables are created on first use. Without a database the game still plays, an
 | `jet.js` | The simulator's flight model, autopilot, co-pilot, places and weather. No graphics |
 | `world.js` | Everything drawn in 3D outside: aircraft, land, sea, sky, storms, film effects |
 | `cockpit.js` | The flight deck: windows, panels, live screens, moving controls |
-| `flightdeck.js` | The simulator's setup screen, controls, lessons, call-outs, warnings and debrief |
+| `hands.js` | The small live pictures: the captain's hands and the co-pilot who signals |
+| `school.js` | The exercises, the co-pilot's signals and how a flight is marked. No graphics |
+| `classroom.js` | The panel for choosing an exercise, and the debrief |
+| `flightdeck.js` | The simulator's controls, dashboard, lessons, call-outs and warnings |
 | `game.js` | Menus, controls, sound, cameras, saving, daily storm, challenge codes |
 | `api/` | Sign-in, saved progress and the world board |
 | `art/` | Loading-screen pictures, rendered by the game itself |
@@ -75,6 +82,7 @@ The tables are created on first use. Without a database the game still plays, an
 - **Routes and weather:** edit `STAGES` in `sim.js`.
 - **Aircraft handling and unlocks:** edit `PLANES` in `sim.js`. Their shapes and colours are in `SHAPE` in `world.js`.
 - **Simulator places, weather and flights:** edit `PLACES`, `WEATHER` and `BEGIN` in `jet.js`. The aircraft's numbers are in `AC` at the top.
+- **Exercises:** edit `EXERCISES` in `school.js`. The pass mark is `PASS`, and `debrief` holds the marking.
 - **Light and mood of each weather type:** edit `LOOKS` in `world.js`.
 
 ## Good to know
