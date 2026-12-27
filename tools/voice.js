@@ -26,6 +26,8 @@ function speech(a){const n=Math.floor(a.length/HOP),e=new Float32Array(n);for(le
   const o=[...e].sort((x,y)=>x-y),loud=o[Math.floor(n*.95)],floor=o[Math.floor(n*.08)],T=Math.min(loud-16,Math.max(loud-36,floor+9)),S=[];let on=-1;
   for(let i=0;i<=n;i++){const v=i<n&&e[i]>T;if(v&&on<0)on=i;if(!v&&on>=0){S.push([on,i]);on=-1}}
   const M=[];for(const q of S){const l=M[M.length-1];if(l&&q[0]-l[1]<9)l[1]=q[1];else M.push([...q])}
+  // reach out to the soft start and end of a word, like the s of speed, which sit well below the threshold
+  const T2=Math.max(loud-50,floor+6);M.forEach((q,n)=>{const lo=n?M[n-1][1]+2:0,hi=n<M.length-1?M[n+1][0]-2:e.length;for(let i=q[0]-1,g=0;i>=lo&&q[0]-i<26&&g<4;i--)if(e[i]>T2){q[0]=i;g=0}else g++;for(let i=q[1],g=0;i<hi&&i-q[1]<26&&g<4;i++)if(e[i]>T2){q[1]=i+1;g=0}else g++});
   return M.filter(q=>{if(q[1]-q[0]>=7)return true;let m=-99;for(let i=q[0];i<q[1];i++)m=Math.max(m,e[i]);return m>loud-14&&q[1]-q[0]>=4}).map(q=>{let m=0;for(let i=q[0];i<q[1];i++)m+=Math.pow(10,e[i]/10);return[q[0]*HOP/SR,q[1]*HOP/SR,db(m/(q[1]-q[0]))<loud-(q[1]-q[0]<26?10:13)]})} // the third says it is as quiet as a breath
 // which stretches belong to which line: the cheapest way through, counting odd lengths, long pauses inside a line and short ones between lines
 function match(S,words){const N=words.length,M=S.length;if(M<N)return null;const gap=i=>i>0?S[i][0]-S[i-1][1]:9,G=[];for(let i=1;i<M;i++)G.push(gap(i));G.sort((a,b)=>b-a);const typ=N>1?G[Math.floor((N-1)/2)]:1.5,ref=typ*.6,want=words.map(guess),brk=words.map(w=>/[.!?,] /.test(w)),junk=q=>(q[2]?.25:1.2)+(q[2]?1:4)*(q[1]-q[0]);
