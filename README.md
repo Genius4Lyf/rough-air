@@ -96,3 +96,9 @@ The tables are created on first use. Without a database the game still plays, an
 - **When you publish a change, raise the version number in `index.html`:** `data-v` on the first line and every `?v=` on the script line, all to the same number. Players with an old tab open are then moved to the new version, and nobody gets a mix of old and new files.
 - With a mouse, the control wheel and thrust levers sit together in the middle, and rolling the mouse wheel moves the thrust while you steer. With touch, one sits at each edge.
 - three.js 0.160.0 and the Saira typeface load from jsDelivr.
+
+## The two pilots
+
+`pilots.js` puts the captain and the co-pilot in the cockpit. Each arm bends at the elbow to reach whatever the hand is working. `flightdeck.js` decides who has a hand where (`limbs`): the captain's left hand holds the wheel, and the right hand is on the thrust levers from the start of the take-off to V1, on the wheel after that, and back on the levers for the approach. The pilot who is not flying moves the wheels and flaps. The small pictures in `hands.js` follow the same rule, so there is only ever one right hand.
+
+The outside camera is `view.swing(turn, tilt, distance)` in `world.js`.
