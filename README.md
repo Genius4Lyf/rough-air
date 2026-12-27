@@ -66,6 +66,7 @@ The tables are created on first use. Without a database the game still plays, an
 | `index.html` | Every screen and its styling |
 | `sim.js` | Routes, weather, terrain heights, flight physics, scoring, autopilot. No graphics |
 | `jet.js` | The simulator's flight model, autopilot, co-pilot, places and weather. No graphics |
+| `surfaces.js` | Ground, leaf, cloud and light textures, painted by the game as it opens. Nothing extra to download |
 | `world.js` | Everything drawn in 3D outside: aircraft, land, sea, sky, storms, film effects |
 | `cockpit.js` | The flight deck: windows, panels, live screens, moving controls |
 | `hands.js` | The small live pictures: the captain's hands and the co-pilot who signals |
@@ -90,4 +91,6 @@ The tables are created on first use. Without a database the game still plays, an
 - Progress is saved in the browser, and online too once a captain signs in.
 - The daily storm is generated from the date, so every player gets the same one.
 - Challenge codes are worked out in the browser, so they can be faked. The world board can't be faked that way.
+- All textures are made in code, so there are no outside pictures to license.
+- On Automatic, the picture steps down by itself when a machine can't keep up (`STEPS` in `game.js`) and starts near that level next time.
 - three.js 0.160.0 and the Saira typeface load from jsDelivr.

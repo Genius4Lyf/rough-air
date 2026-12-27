@@ -180,8 +180,10 @@ class Film{
         gl_FragColor.rgb+=(h(v*vec2(913.,517.)+fract(time)*37.)-.5)*.007;gl_FragColor.rgb*=1.-fade;}`)}
   size(w,h){if(!this.ok)return;const o={type:T.HalfFloatType,minFilter:T.LinearFilter,magFilter:T.LinearFilter,depthBuffer:false};this.main&&[this.main,this.rt,...this.d,...this.up].forEach(x=>x.dispose());this.main=new T.WebGLRenderTarget(w,h,{...o,depthBuffer:true,samples:this.msaa??(HI?4:2)});this.d=[];this.up=[];let a=w,b=h;const n=HI?6:5;for(let i=0;i<n;i++){a=Math.max(2,a>>1);b=Math.max(2,b>>1);this.d.push(new T.WebGLRenderTarget(a,b,o));if(i<n-1)this.up.push(new T.WebGLRenderTarget(a,b,o))}this.rt=new T.WebGLRenderTarget(Math.max(2,w>>2),Math.max(2,h>>2),o)}
   pass(m,to){this.q.material=m;this.r.setRenderTarget(to);this.r.render(this.sc,this.cam)}
-  draw(scene,cam,o,over){const r=this.r,top=()=>{if(over){r.autoClear=false;r.clearDepth();r.render(over.scene,over.cam);r.autoClear=true}};if(!this.ok||this.off){r.setRenderTarget(null);r.render(scene,cam);top();return}
-    r.setRenderTarget(this.main);r.render(scene,cam);top();const px=(m,t)=>m.uniforms.p.value.set(1/t.width,1/t.height);
+  draw(scene,cam,o,over){const r=this.r,gl=r.getContext(),
+    // the flight deck goes first and keeps the nearest slice of depth, so nothing hidden behind it is worked out. Rain and glass go on last
+    all=()=>{if(!over){r.render(scene,cam);return}const c=over.cam,D=.06;gl.depthRange(0,D);c.layers.set(0);r.render(over.scene,c);r.autoClear=false;gl.depthRange(D,1);r.render(scene,cam);gl.depthRange(0,D);c.layers.set(1);const a=over.scene.matrixWorldAutoUpdate;over.scene.matrixWorldAutoUpdate=false;r.render(over.scene,c);over.scene.matrixWorldAutoUpdate=a;c.layers.set(0);gl.depthRange(0,1);r.autoClear=true};if(!this.ok||this.off){r.setRenderTarget(null);all();return}
+    r.setRenderTarget(this.main);all();const px=(m,t)=>m.uniforms.p.value.set(1/t.width,1/t.height);
     this.d.forEach((d,i)=>{const s=i?this.d[i-1]:this.main;this.down.uniforms.t.value=s.texture;this.down.uniforms.k.value=i?0:o.th;px(this.down,s);this.pass(this.down,d)});let last=this.d[this.d.length-1];for(let i=this.up.length-1;i>=0;i--){this.upm.uniforms.t.value=last.texture;this.upm.uniforms.b.value=this.d[i].texture;px(this.upm,last);this.pass(this.upm,this.up[i]);last=this.up[i]}
     const R=this.ray.uniforms;R.t.value=this.d[1].texture;R.s.value.copy(o.sun);R.a.value=o.sunA;this.pass(this.ray,this.rt);
     const O=this.out.uniforms;O.t.value=this.main.texture;O.b.value=last.texture;O.y.value=this.rt.texture;O.s.value.copy(o.sun);O.a.value=o.sunA;O.asp.value=this.main.width/this.main.height;O.wet.value=o.wet;O.time.value=o.t;O.shake.value=o.shake;O.tint.value.set(o.tint);O.sat.value=o.sat;O.fade.value=o.fade||0;O.seat.value=over?1:0;O.px.value.set(1/this.main.width,1/this.main.height);this.pass(this.out,null)}
@@ -194,8 +196,8 @@ class View{
     this.film=new Film(r);this.ratio=Math.min(devicePixelRatio||1,HI?1.75:1.5);this.scene=new T.Scene();this.cam=new T.PerspectiveCamera(60,1,.6,20000);this.scene.add(this.cam);
     this.sun=new T.DirectionalLight('#fff',3);this.sun.castShadow=true;const s=this.sun.shadow;s.mapSize.set(HI?2048:1024,HI?2048:1024);Object.assign(s.camera,{left:-70,right:70,top:70,bottom:-70,near:10,far:1400});s.bias=-.0006;s.normalBias=.12;
     this.hemi=new T.HemisphereLight('#fff','#555',1);this.scene.add(this.sun,this.sun.target,this.hemi);
-    this.sky=new T.Mesh(new T.SphereGeometry(1,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,depthTest:false,uniforms:withU({}),
-      vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position*100.,1.);}',
+    this.sky=new T.Mesh(new T.SphereGeometry(1,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:withU({}),
+      vertexShader:'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position*100.,1.);gl_Position.z=gl_Position.w*.999999;}',
       fragmentShader:GLSL+`varying vec3 vD;float h21(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}
       void main(){vec3 v=normalize(vD);vec3 c=skyC(v);float s=max(dot(v,uSun),0.);
         if(uNight>.5&&v.y>0.){vec3 q=v*170.;vec3 id=floor(q);float r=h21(id.xy+id.z*7.3);if(r>.993){float d=length(fract(q)-.5);c+=ss(.42,.0,d)*vec3(.8,.88,1.)*(.4+.6*h21(id.yz))*ss(.05,.35,v.y);}}
@@ -320,7 +322,7 @@ vec4 d2=texture2D(tD,mat2(.8,.6,-.6,.8)*dp*.0083),g=texture2D(tG,vW.xz/uMap+.5);
     const num=String(Math.round(((w.h*57.3+360)%360)/10)||36).padStart(2,'0');
     // the runway is worked out in the shader, so its paint stays sharp however close you get. Only the numbers are a small picture
     const sim=L.st.sim,wet=(L.st.rain||0)>.05,nums=canvasTex(256,128,c=>{c.fillStyle='#000';c.fillRect(0,0,256,128);c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.font='700 112px Arial Narrow, Arial, sans-serif';[num,String((+num+18-1)%36+1).padStart(2,'0')].forEach((q,i)=>{c.save();c.translate(64+i*128,68);c.scale(.92,1);c.fillText(q,0,0);c.restore()})});
-    const EX=9,EL=34,rm=std({roughness:wet?.32:night?.7:.86,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2},'rwy',{vd:'varying vec2 vR;uniform vec2 uRw;',v:'vR=(uv-.5)*(uRw+vec2(9.,34.)*2.);',u:{uRw:{value:new T.Vector2(w.wid,w.len)},tNum:{value:nums},uWet:{value:wet?1:0}},
+    const EX=9,EL=34,rm=std({roughness:wet?.32:night?.94:.86,envMapIntensity:night?.35:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2},'rwy',{vd:'varying vec2 vR;uniform vec2 uRw;',v:'vR=(uv-.5)*(uRw+vec2(9.,34.)*2.);',u:{uRw:{value:new T.Vector2(w.wid,w.len)},tNum:{value:nums},uWet:{value:wet?1:0}},
       fd:`varying vec2 vR;uniform vec2 uRw;uniform sampler2D tD,tNum;uniform float uWet;float bar(float x,float c,float h,float a){return clamp((h-abs(x-c))/a+.5,0.,1.);}`,
       c:`{vec2 f=max(FW(vR),vec2(.01));float far=step(0.,vR.y),d=uRw.y*.5-abs(vR.y),x=vR.x*(1.-2.*far),s=uRw.x/22.5,ax=abs(x),dst=length(vW-cameraPosition),nr=exp(-dst*.006);vec4 a=texture2D(tD,vR*.31),b=texture2D(tD,vR*.037+.2),e=texture2D(tD,vec2(vR.x*.21,vR.y*.012));
         float on=bar(ax,0.,uRw.x*.5+.2,f.x)*clamp(d/f.y+.5,0.,1.);vec3 c=vec3(.098,.101,.108)*(.72+.56*mix(.5,a.g,nr))*(.8+.4*b.a);c*=1.-.2*ss(.62,.8,e.g)*(.4+.6*b.r);
@@ -351,7 +353,7 @@ vec4 d2=texture2D(tD,mat2(.8,.6,-.6,.8)*dp*.0083),g=texture2D(tG,vW.xz/uMap+.5);
     // lights
     const P=[],Cc=[],pt=(x,y,z,c)=>{P.push(x,y,z);const q=C(c);Cc.push(q.r,q.g,q.b)};for(let z=-w.len/2;z<=w.len/2;z+=50)for(const x of[-1,1])pt(x*(w.wid/2+1.5),.6,z,'#ffe9b8');for(let x=-3;x<=3;x++){pt(x*5.4,.6,w.len/2+2,'#35ff7c');pt(x*5.4,.6,-w.len/2-2,'#ff3b2f')}
     if(sim){for(let i=1;i<=15;i++)for(let x=-2;x<=2;x++)pt(x*(i===5||i===10?4.5:1.1),1,w.len/2+i*30,'#fff');for(let i=1;i<=9;i++)for(const x of[-1,1])for(const e of[0,1.6])pt(x*(5.5+e),.5,w.len/2-i*30,'#fff');for(let z=-w.len/2+15;z<w.len/2;z+=15)pt(0,.4,z,z<-w.len/2+150?'#ff4a3a':'#fff')}else if(dest)for(let i=1;i<=9;i++)for(let x=-1;x<=1;x++)pt(x*3.5*(i===5?3:1),1,w.len/2+i*32,'#fff');
-    const lg=new T.BufferGeometry();lg.setAttribute('position',new T.Float32BufferAttribute(P,3));lg.setAttribute('color',new T.Float32BufferAttribute(Cc,3));const low=!!L.st.vis;G.add(new T.Points(lg,glowFog(new T.PointsMaterial({map:glowTex,size:(night?20:low?17:sim?3.4:7)*(sim?.36:1),vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:night||low?1:.75}))));
+    const lg=new T.BufferGeometry();lg.setAttribute('position',new T.Float32BufferAttribute(P,3));lg.setAttribute('color',new T.Float32BufferAttribute(Cc,3));const low=!!L.st.vis;G.add(new T.Points(lg,glowFog(new T.PointsMaterial({map:glowTex,size:(night?sim?11:20:low?17:sim?3.4:7)*(sim?.36:1),vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:night||low?1:.75}))));
     if(dest||sim)for(let i=0;i<4;i++){const m=new T.Sprite(glowFog(new T.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false,blending:T.AdditiveBlending})));m.position.set(-(w.wid/2+9+i*(sim?4.5:6)),1.6,w.len/2-(sim?150:170));m.scale.setScalar((night?9:7)*(sim?.8:1));G.add(m);this.papi.push({m,i,w,aim:sim?150:170})}
     W.add(G);
   }
