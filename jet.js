@@ -299,7 +299,7 @@ class Jet{
 class Crew{
   constructor(s,o={}){Object.assign(this,{s,auto:!!o.auto,lesson:s.assist,begin:o.begin||'full',task:null,wait:0,said:{},stage:'',helped:0,did:0})}
   // miles still to fly to the runway, following the drawn route
-  togo(){const s=this.s,g=s.L.route||[],i=s.ilsNow;let k=this.k||0;while(k<g.length){const q=g[k],al=(s.x-q.x)*Math.sin(q.h)-(s.z-q.z)*Math.cos(q.h);if(al<0||Math.hypot(s.x-q.x,s.z-q.z)>(this.round?2000:900))break;k++}this.k=k;if(k>=g.length)return i?Math.max(0,i.dist):0;let d=Math.hypot(g[k].x-s.x,g[k].z-s.z);for(let j=k;j<g.length-1;j++)d+=Math.hypot(g[j+1].x-g[j].x,g[j+1].z-g[j].z);const e=g[g.length-1],n=s.nav;return(d*U+Math.max(0,(n.tx-e.x*U)*n.fx+(n.tz-e.z*U)*n.fz))/NM}
+  togo(){const s=this.s,g=s.L.route||[],i=s.ilsNow;let k=this.k||0;while(k<g.length){const q=g[k],al=(s.x-q.x)*Math.sin(q.h)-(s.z-q.z)*Math.cos(q.h);if(al<0)break;if(Math.hypot(s.x-q.x,s.z-q.z)>(this.round?2000:900)){const w=g[k+1];if(!w||q.leg==='final'||Math.hypot(s.x-w.x,s.z-w.z)>Math.hypot(q.x-w.x,q.z-w.z)*1.7+500)break}k++}this.k=k;if(k>=g.length)return i?Math.max(0,i.dist):0;let d=Math.hypot(g[k].x-s.x,g[k].z-s.z);for(let j=k;j<g.length-1;j++)d+=Math.hypot(g[j+1].x-g[j].x,g[j+1].z-g[j].z);const e=g[g.length-1],n=s.nav;return(d*U+Math.max(0,(n.tx-e.x*U)*n.fx+(n.tz-e.z*U)*n.fz))/NM}
   plan(){ // the target for speed, flaps and wheels at this point of the flight
     const s=this.s,S=s.speeds,d=this.togo(),up=s.airT>0,g=(s.L.route||[])[this.k],fin=!g||g.leg==='final',base=g&&(g.leg==='base');
     if(s.ground&&s.phase==='roll')return{spd:Math.round(S.v2+10),flap:3,gear:1,d};
@@ -379,7 +379,7 @@ function setup(land,c){
   const safe=(q,m)=>Math.max(q.y,land.peak(q.x,q.z,500)+m);
   if(c.begin==='full'||circuit){[1.1,2.6].forEach((nm,i)=>{const q=at(A,Math.min(A.len/2,1500-A.len/2)-600+nm*NM/U,0,A.elev+y([900,2000][i]));q.y=safe(q,60);push(q,A.h,'climb')})}
   if(c.begin==='full'&&st.loop){ // take off, a wide turn, back past the airport on the other side of town, another turn, and in to land on the other runway
-    const e=st.loop,R=1.45*NM/U,O=st.out*NM/U,P=A.elev+y(2500);const p1=at(A,A.len/2+O,0,P),p2=at(D,-(D.len/2-145)-6.6*NM/U,0,P),c1={x:p1.x+A.rx*e*R,z:p1.z+A.rz*e*R},c2={x:p2.x+D.rx*e*R,z:p2.z+D.rz*e*R},th=Math.atan2(c2.x-c1.x,-(c2.z-c1.z)),q=(x,z,h,leg,r=64)=>{const v={x,z,y:P};v.y=safe(v,60);push(v,h,leg,r)};
+    const e=st.loop,R=1.7*NM/U,O=st.out*NM/U,P=A.elev+y(2500);const p1=at(A,A.len/2+O,0,P),p2=at(D,-(D.len/2-145)-6.6*NM/U,0,P),c1={x:p1.x+A.rx*e*R,z:p1.z+A.rz*e*R},c2={x:p2.x+D.rx*e*R,z:p2.z+D.rz*e*R},th=Math.atan2(c2.x-c1.x,-(c2.z-c1.z)),q=(x,z,h,leg,r=64)=>{const v={x,z,y:P};v.y=safe(v,60);push(v,h,leg,r)};
     const arc=(c0,h0,h1,leg,last)=>{let t=((h1-h0)*e%(2*Math.PI)+2*Math.PI)%(2*Math.PI);const n=Math.max(1,Math.round(t/(30*DEG)));for(let i=0;i<=n-(last?0:0);i++){const h=h0+e*t*i/n;q(c0.x-Math.cos(h)*e*R,c0.z-Math.sin(h)*e*R,h,i||leg!=='turn'?leg:'climb')}};
     arc(c1,A.h,th,'turn');const u=[Math.sin(th),-Math.cos(th)],L_=Math.hypot(c2.x-c1.x,c2.z-c1.z),n=Math.max(2,Math.round(L_*U/NM/2.4));for(let i=1;i<n;i++)q(c1.x-Math.cos(th)*e*R+u[0]*L_*i/n,c1.z-Math.sin(th)*e*R+u[1]*L_*i/n,th,'downwind');arc(c2,th,D.h,'base');fin(D,[5.6,4,2.6,1.4,.6])}
   else if(c.begin==='full'){const a=g[1],top=D.elev+y(2600);[.33,.66].forEach(k=>{const f=at(D,-(D.len/2-145)-7*NM/U,0,top),q={x:lerp(a.x,f.x,k),z:lerp(a.z,f.z,k),y:top+y(200)};q.y=safe(q,120);push(q,Math.atan2(f.x-a.x,-(f.z-a.z)),'cruise',64)});fin(D,[5.6,4,2.6,1.4,.6])}
