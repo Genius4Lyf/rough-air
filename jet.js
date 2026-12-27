@@ -355,11 +355,11 @@ const rwNum=h=>String(Math.round(((h/DEG+360)%360)/10)||36).padStart(2,'0');
 // ---------------------------------------------------------------- places, weather and where a flight begins
 const PLACES=[
  {id:'lagos',terrain:'lagoon',name:'Lagos coast',from:'Lagos',to:'Lagos',code:['LOS','LOS'],seed:311,real:'lagos',rw:[['DNMM','18R'],['DNMM','18L']],loop:-1,out:3,note:'Murtala Muhammed airport, the city, the lagoon and the sea, from a real map.'},
- {id:'kano',terrain:'savanna',name:'Kano savanna',from:'Kano',to:'Zaria',code:['KAN','ZAR'],seed:327,note:'Dry plains with rock domes. Often hazy.'},
- {id:'jos',terrain:'plateau',name:'Jos plateau',from:'Jos',to:'Bauchi',code:['JOS','BCU'],seed:344,note:'High ground and hills around the airfield.'},
- {id:'zanzibar',terrain:'islands',name:'Zanzibar islands',from:'Dar es Salaam',to:'Zanzibar',code:['DAR','ZNZ'],seed:352,note:'Open water, then an island runway.'},
- {id:'kili',terrain:'kili',name:'Kilimanjaro',from:'Arusha',to:'Kilimanjaro',code:['ARK','JRO'],seed:363,note:'A mountain pass between two airfields.'},
- {id:'cape',terrain:'cape',name:'The Cape',from:'Langebaan',to:'Cape Town',code:['LGB','CPT'],seed:378,note:'Coast, mountain and wind.'}];
+ {id:'kano',terrain:'savanna',name:'Kano savanna',from:'Kano',to:'Kano',code:['KAN','KAN'],seed:327,real:'kano',rw:[['DNKN','06'],['DNKN','06']],loop:-1,out:3,note:'Mallam Aminu Kano airport, the old city and the dry plains round it. Often hazy.'},
+ {id:'jos',terrain:'plateau',name:'Jos plateau',from:'Jos',to:'Jos',code:['JOS','JOS'],seed:344,real:'jos',rw:[['DNJO','10'],['DNJO','10']],loop:-1,out:3,note:'Yakubu Gowon airport, 4,200 feet up, with the real hills of the plateau around it.'},
+ {id:'zanzibar',terrain:'islands',name:'Zanzibar islands',from:'Dar es Salaam',to:'Zanzibar',code:['DAR','ZNZ'],seed:352,real:'zanzibar',rw:[['HTDA','05'],['HTZA','36']],note:'Out of Dar es Salaam, across the channel, to the runway on Zanzibar.'},
+ {id:'kili',terrain:'kili',name:'Kilimanjaro',from:'Kilimanjaro',to:'Kilimanjaro',code:['JRO','JRO'],seed:363,real:'kili',rw:[['HTKJ','09'],['HTKJ','09']],loop:-1,out:3,note:'Kilimanjaro airport, with the mountain on one side and Mount Meru on the other.'},
+ {id:'cape',terrain:'cape',name:'The Cape',from:'Cape Town',to:'Cape Town',code:['CPT','CPT'],seed:378,real:'cape',rw:[['FACT','01'],['FACT','01']],loop:-1,out:3,note:'Cape Town airport, False Bay and Table Mountain. Often windy.'}];
 const WEATHER=[
  {id:'calm',name:'Calm morning',look:'morning',wind:4,gust:0,turb:.02,off:20,note:'Light wind, clear air.'},
  {id:'cross',name:'Windy day',look:'dawn',wind:18,gust:8,turb:.22,off:60,note:'18 knots gusting 26, across the runway.'},

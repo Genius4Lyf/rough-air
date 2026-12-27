@@ -7,7 +7,7 @@ const RA=typeof window!=='undefined'?window.RA:globalThis.RA,{clamp,lerp,angDiff
 // begin and nm say where the flight starts, goal what ends it, fail what breaks. `watch: false` where the co-pilot can't show it.
 const SECTIONS=[
  {id:'first',name:'First flights',about:'Start here, new or not',pic:'first'},
- {id:'fields',name:'Four airfields',about:'Islands, high ground and a mountain pass',pic:'fields'},
+ {id:'fields',name:'Four airfields',about:'An island, high ground and two mountains',pic:'fields'},
  {id:'weather',name:'Bad weather',about:'Wind, haze, night, cloud and storms',pic:'weather'},
  {id:'trouble',name:'When things go wrong',about:'Engines, a blocked runway, quick decisions',pic:'trouble'}];
 const EXERCISES=[
@@ -19,16 +19,16 @@ const EXERCISES=[
   brief:'Take off from Lagos and climb to 2,000 feet with the wheels and flaps up.',teach:['Staying on the centre line','Raising the nose at the right speed','Bringing the wheels and flaps in, in order']},
  {id:'circuit',sec:'first',name:'Once round and land',place:'lagos',weather:'calm',begin:'circuit',goal:'land',
   brief:'Take off, fly a loop to the left and land where you started. Every pilot learns on this one.',teach:['Steady turns at one height','When to lower the wheels and flaps','Lining up out of a turn']},
- {id:'whole',sec:'first',name:'Lagos to Badagry',place:'lagos',weather:'calm',begin:'full',goal:'land',
-  brief:'A whole flight along the coast, from one runway to another.',teach:['Take-off, cruise and landing in one go','Slowing down in good time']},
+ {id:'whole',sec:'first',name:'Round Lagos and home',place:'lagos',weather:'calm',begin:'full',goal:'land',
+  brief:'A whole flight: out over the city and the lagoon, then back to land on the other runway.',teach:['Take-off, cruise and landing in one go','Slowing down in good time']},
  {id:'island',sec:'fields',name:'Island runway',place:'zanzibar',weather:'calm',begin:'full',goal:'land',
-  brief:'Dar es Salaam to Zanzibar. Water all round, and nothing to judge your height by.',teach:['Trusting the height on the screen','A stable approach over water']},
+  brief:'Dar es Salaam to Zanzibar, across the channel. Water all round, and nothing to judge your height by.',teach:['Trusting the height on the screen','A stable approach over water']},
  {id:'plateau',sec:'fields',name:'Up on the plateau',place:'jos',weather:'calm',begin:'circuit',goal:'land',
-  brief:'A loop round Jos. The runway is high, so the ground is closer than the altitude says.',teach:['Height above the ground, not the sea','Keeping clear of high ground']},
+  brief:'A loop round Jos. The runway is 4,200 feet up, so the ground is much closer than the altitude says.',teach:['Height above the ground, not the sea','Keeping clear of high ground']},
  {id:'cape',sec:'fields',name:'Under the mountain',place:'cape',weather:'calm',begin:'full',goal:'land',
-  brief:'Langebaan to Cape Town, with the mountain beside you all the way in.',teach:['Following the path when the view distracts you']},
- {id:'pass',sec:'fields',name:'Through the pass',place:'kili',weather:'calm',begin:'full',goal:'land',
-  brief:'Arusha to Kilimanjaro, between two mountains.',teach:['Climbing early for the ground ahead','Staying on the line']},
+  brief:'Round Cape Town and in over False Bay, with Table Mountain beside you.',teach:['Following the path when the view distracts you']},
+ {id:'pass',sec:'fields',name:'Between two mountains',place:'kili',weather:'calm',begin:'full',goal:'land',
+  brief:'A flight round Kilimanjaro airport, with Kilimanjaro on one side and Mount Meru on the other.',teach:['Climbing early for the ground ahead','Reading height above high ground']},
  {id:'cross',sec:'weather',name:'Crosswind landing',place:'lagos',weather:'cross',begin:'final',goal:'land',
   brief:'18 knots gusting 26, from the side. Point the nose into the wind on the way down, then straighten it.',teach:['Crabbing into the wind','Holding the centre line','Straightening up at the last moment']},
  {id:'haze',sec:'weather',name:'Harmattan haze',place:'kano',weather:'haze',begin:'final',goal:'land',

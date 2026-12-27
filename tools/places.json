@@ -1,1 +1,8 @@
-{"lagos":{"centre":[6.56,3.36],"smooth":4,"quant":0.2,"airports":[{"icao":"DNMM","runways":{"18R/36L":17.4,"18L/36R":33.7}}]}}
+{
+"lagos":{"centre":[6.56,3.36],"smooth":4,"quant":0.2,"airports":[{"icao":"DNMM","runways":{"18R/36L":17.4,"18L/36R":33.7}}]},
+"kano":{"shrub":0.12,"centre":[12.05,8.53],"smooth":2.5,"quant":0.2,"inland":true,"airports":[{"icao":"DNKN","runways":{"05/23":0,"06/24":0}}]},
+"jos":{"shrub":0.25,"centre":[9.66,8.87],"smooth":1.6,"quant":0.25,"inland":true,"airports":[{"icao":"DNJO","runways":{"10/28":0}}]},
+"kili":{"shrub":0.25,"centre":[-3.34,37.0],"size":36864,"smooth":1.6,"quant":0.4,"inland":true,"airports":[{"icao":"HTKJ","runways":{"09/27":0}}]},
+"zanzibar":{"centre":[-6.548,39.215],"size":40960,"smooth":3,"quant":0.2,"airports":[{"icao":"HTDA","runways":{"05/23":0}},{"icao":"HTZA","runways":{"18/36":0}}]},
+"cape":{"shrub":0.06,"centre":[-33.95,18.56],"smooth":1.6,"quant":0.25,"airports":[{"icao":"FACT","runways":{"01/19":0,"16/34":0}}]}
+}

@@ -58,22 +58,33 @@ def main(pid):
     wat+=[r['g'].buffer(P.get('river',9)) for r in base['water'] if r['class']=='river' and r['g'].geom_type=='LineString']
     W=ras(wat,RG);sea=ras([r['g'] for r in base['water'] if r['subtype']=='ocean'],RG)
     W=nd.binary_opening(W,iterations=1)|sea;px=M/RG
+    if P.get('inland'):sea[:]=False
     lab,n=nd.label(W);sz=np.bincount(lab.ravel());W&=~(np.isin(lab,np.nonzero(sz*px*px<P.get('minwater',30000))[0]))
     sd=nd.distance_transform_edt(~W)*px-nd.distance_transform_edt(W)*px # metres, positive on land
+    LAKE=np.zeros_like(W)
     # ---- heights, from the Copernicus one-arcsecond tiles
     import tifffile
     ax=np.linspace(-HALF,HALF,N+1);X,Z=np.meshgrid(ax,ax);lo,la=inv(X,Z);D=np.zeros(X.shape)
-    for ty in range(math.floor(la.min()),math.floor(la.max())+1):
-        for tx in range(math.floor(lo.min()),math.floor(lo.max())+1):
+    FN=192;fx_=np.linspace(-1.5*SIZE,1.5*SIZE,FN+1);FX,FZ=np.meshgrid(fx_,fx_);flo,fla=inv(FX,FZ);FD=np.zeros(FX.shape) # the country round the map, much coarser, so hills beyond its edge still stand on the horizon
+    for ty in range(math.floor(fla.min()),math.floor(fla.max())+1):
+        for tx in range(math.floor(flo.min()),math.floor(flo.max())+1):
             nm=f"Copernicus_DSM_COG_10_{'N' if ty>=0 else 'S'}{abs(ty):02d}_00_{'E' if tx>=0 else 'W'}{abs(tx):03d}_00_DEM";f=f'{CACHE}/{nm}.tif'
             if not os.path.exists(f):
                 r=requests.get(f'https://copernicus-dem-30m.s3.amazonaws.com/{nm}/{nm}.tif',timeout=120)
                 if r.status_code!=200:print('no tile',nm,r.status_code);continue
                 open(f,'wb').write(r.content)
-            t=tifffile.imread(f).astype('f4');h_,w_=t.shape;m=(np.floor(la)==ty)&(np.floor(lo)==tx)
+            t=tifffile.imread(f).astype('f4');h_,w_=t.shape;m=(np.floor(fla)==ty)&(np.floor(flo)==tx);FD[m]=nd.map_coordinates(nd.uniform_filter(t,11),[(ty+1-fla[m])*h_-.5,(flo[m]-tx)*w_-.5],order=1,mode='nearest')
+            m=(np.floor(la)==ty)&(np.floor(lo)==tx)
+            if not m.any():continue
             t=nd.gaussian_filter(t,P.get('smooth',1.2)) # the survey sees roofs and tree tops, so ease them out
             D[m]=nd.map_coordinates(t,[(ty+1-la[m])*h_-.5,(lo[m]-tx)*w_-.5],order=1,mode='nearest')
-    k=RG/SIZE;S=nd.map_coordinates(nd.gaussian_filter(sd,1.5),[(Z+HALF)*k-.5,(X+HALF)*k-.5],order=1,mode='nearest')
+    # water that stands well above the sea is painted on the ground where it lies, and only water near sea level is cut out of the land
+    k=RG/SIZE;lab,n=nd.label(W)
+    if n:
+        hi=nd.zoom(D,RG/(N+1),order=1)[:RG,:RG];md=nd.median(hi,lab,np.arange(n+1));up=np.isin(lab,np.nonzero(np.asarray(md)>P.get('lake',9))[0])&(lab>0)
+        if P.get('inland'):up=lab>0
+        LAKE=up;W&=~up;sd=(nd.distance_transform_edt(~W)-nd.distance_transform_edt(W))*px if W.any() else np.full(W.shape,1e5)
+    S=nd.map_coordinates(nd.gaussian_filter(sd,1.5),[(Z+HALF)*k-.5,(X+HALF)*k-.5],order=1,mode='nearest')
     # ---- runways: Overture's drawing, checked against the OurAirports list
     rc=f'{CACHE}/runways.csv'
     if not os.path.exists(rc):open(rc,'wb').write(requests.get('https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/runways.csv',timeout=60).content)
@@ -82,11 +93,12 @@ def main(pid):
         for name,el in ap['runways'].items():
             o=next(r for r in rows if r['airport_ident']==ap['icao'] and r['le_ident']==name.split('/')[0] and r['he_ident']==name.split('/')[1])
             A,B=[fwd([float(o[f'{q}_longitude_deg']),float(o[f'{q}_latitude_deg'])]) for q in('le','he')]
-            c=[r['g'] for r in base['infrastructure'] if r['class']=='runway' and r['g'].geom_type=='LineString' and dict(r['source_tags'] or []).get('ref','').replace(' ','') in(name,'/'.join(name.split('/')[::-1]))]
+            c=[r['g'] for r in base['infrastructure'] if r['class']=='runway' and r['g'].geom_type=='LineString' and dict(r['source_tags'] or []).get('ref','').replace(' ','') in(name,'/'.join(name.split('/')[::-1])) and r['g'].distance(LineString([A,B]))<400]
             # a runway drawn in pieces is joined end to end
             if c:
                 pts=np.concatenate([np.asarray(g.coords) for g in c]);d=(B-A)/np.hypot(*(B-A));t=pts@d;A2,B2=pts[t.argmin()],pts[t.argmax()]
             else:A2,B2=A,B
+            el=el or (float(o['le_elevation_ft'])+float(o['he_elevation_ft']))/2*.3048;print('   level ground at',round(el,1),'m; published ends',o['le_elevation_ft'],o['he_elevation_ft'],'ft; survey says',[round(float(nd.map_coordinates(D,[[(c[1]+HALF)/SIZE*N],[(c[0]+HALF)/SIZE*N]],order=1)[0]),1) for c in(A2,B2)])
             L=float(o['length_ft'])*.3048;W_=float(o['width_ft'])*.3048;hd=lambda a,b:math.degrees(math.atan2(b[0]-a[0],-(b[1]-a[1])))%360
             print(f"  {ap['icao']} {name}: published {L:.0f} x {W_:.0f} m, drawn {np.hypot(*(B2-A2))*U:.0f} m, ends differ {np.hypot(*(A2-A))*U:.0f} and {np.hypot(*(B2-B))*U:.0f} m, magnetic heading {hd(A2,B2):.1f} against {hd(A,B):.1f}")
             u=P.get('trust',{}).get(name,'osm');A3,B3=(A2,B2) if u=='osm' else (A,B);mid=(A3+B3)/2;h=math.radians(hd(A3,B3))
@@ -103,12 +115,12 @@ def main(pid):
     bb_=cached(f'{pid}_bldbox',lambda:ov.read('building',*bb,['bbox','height','num_floors','class']));bx=bb_['bbox'].combine_chunks();f=lambda n:bx.field(n).to_numpy()
     c=fwd(np.stack([(f('xmin')+f('xmax'))/2,(f('ymin')+f('ymax'))/2],-1));wd=(f('xmax')-f('xmin'))*kx;dp=(f('ymax')-f('ymin'))*ky;ar=wd*dp*.72
     i=((c+HALF)/SIZE*MK).astype(int);ok=(i>=0).all(1)&(i<MK).all(1);den=np.zeros((MK,MK));np.add.at(den,(i[ok][:,1],i[ok][:,0]),np.minimum(ar[ok],6000));den=nd.gaussian_filter(den,.7)/((M/MK)**2)
-    town=np.clip(den/.42,0,1);tree=np.clip(dn(cov('forest','mangrove'))+.45*dn(cov('shrub'))+.35*dn(ras([r['g'] for r in base['land'] if r['subtype'] in('forest',)],RG)),0,1);wet=dn(cov('wetland','mangrove'));bare=dn(cov('barren'));crop=dn(cov('crop'))
+    town=np.clip(den/.42,0,1);tree=np.clip(dn(cov('forest','mangrove'))+P.get('shrub',.45)*dn(cov('shrub'))+.35*dn(ras([r['g'] for r in base['land'] if r['subtype'] in('forest',)],RG)),0,1);wet=dn(cov('wetland','mangrove'));bare=dn(cov('barren'));crop=dn(cov('crop'))
     field=[r['g'] for r in base['infrastructure'] if r['class'] in('international_airport','airport','aerodrome','regional_airport','municipal_airport','military_airport','airfield','domestic_airport') and r['g'].geom_type in('Polygon','MultiPolygon')]
     field=[g for g in field if any(g.distance(shapely.Point(r['x'],r['z']))<200 for r in RW)];strip=[LineString([(r['x']-math.sin(r['h'])*(r['len']/2+70),r['z']+math.cos(r['h'])*(r['len']/2+70)),(r['x']+math.sin(r['h'])*(r['len']/2+70),r['z']-math.cos(r['h'])*(r['len']/2+70))]).buffer(75,cap_style='flat') for r in RW]
     ap_=dn(ras(field+strip,RG));beach=dn(ras([r['g'] for r in base['land'] if r['class'] in('beach','sand')],RG))
     sdm=nd.zoom(sd,MK/RG,order=1);seaD=nd.zoom(nd.distance_transform_edt(~sea)*px if sea.any() else np.full(sea.shape,1e6),MK/RG,order=1);sand=np.clip(np.maximum(beach,bare*(seaD<700))+np.clip(1-np.maximum(sdm,0)/70,0,1)*(seaD<160),0,1)
-    q4=lambda a,n=5,s=.8:np.round(np.round(np.clip(nd.gaussian_filter(a.astype('f4'),s),0,1)*n)*(15//n)).astype('u1');mask=np.stack([q4(town)<<4|q4(np.maximum(tree,.5*wet)),q4(ap_,15,.4)<<4|q4(sand),q4(crop,3,1.5)<<4|q4(wet,3,1.5)])
+    q4=lambda a,n=5,s=.8:np.round(np.round(np.clip(nd.gaussian_filter(a.astype('f4'),s),0,1)*n)*(15//n)).astype('u1');mask=np.stack([q4(town)<<4|q4(np.maximum(tree,.5*wet)),q4(ap_,15,.4)<<4|q4(sand),q4(crop,3,1.5)<<4|q4(wet,3,1.5),q4(dn(LAKE),15,.4)<<4])
     # ---- roads
     seg=cached(f'{pid}_segment',lambda:ov.read('segment',*bb,['geometry','bbox','class','subtype','road_flags'])).to_pylist();KL={'motorway':0,'trunk':1,'primary':2,'secondary':3,'tertiary':4,'unclassified':5,'residential':5};AF=shapely.unary_union(field+strip);NEAR=AF.buffer(P.get('streets',450));MID=AF.buffer(4500);rd=[];rp=[]
     by={}
@@ -134,11 +146,11 @@ def main(pid):
     cells={};big=[];feat=[]
     CELL=P.get('house',22)
     from shapely.strtree import STRtree
-    gg=T(np.array([shapely.from_wkb(r['geometry']) for r in near_],dtype=object)) if near_ else [];cen=shapely.centroid(gg);DA=shapely.distance(cen,AF);DF=shapely.contains(FIELD,cen);DP=shapely.distance(gg,APU) if AP else np.full(len(gg),1e9);area=shapely.area(gg)
+    gg=T(np.array([shapely.from_wkb(r['geometry']) for r in near_],dtype=object)) if near_ else [];cen=shapely.centroid(gg);DA=shapely.distance(cen,AF);DF=shapely.contains(FIELD,cen);DP=shapely.distance(gg,APU) if AP else np.full(len(gg),1e9);ONA=shapely.contains(APU,cen) if AP else np.zeros(len(gg),bool);area=shapely.area(gg)
     keep=shapely.unary_union([s_.buffer(-1) for s_ in strip])
     onrw=shapely.intersects(gg,keep)
-    for r,g,ce,da,inn,da2,A_,bad in zip(near_,gg,cen,DA,DF,DP,area,onrw):
-        if bad or da>P.get('reach',420):continue
+    for r,g,ce,da,inn,da2,A_,bad,ona in zip(near_,gg,cen,DA,DF,DP,area,onrw,ONA):
+        if bad or ona and 'erminal' not in ((r['names'] or {}).get('primary') or '') and r['class']!='hangar' and A_<900 or da>P.get('reach',420):continue
         h=r['height'] or (r['num_floors'] or 0)*3.3 or None;nm=(r['names'] or {}).get('primary') or ''
         if g.geom_type!='Polygon':g=max(g.geoms,key=lambda q:q.area) if hasattr(g,'geoms') else g
         term='erminal' in nm and inn or (da2<14 and A_>250) or (inn and r['class']=='hangar' and A_>150)
@@ -170,20 +182,23 @@ def main(pid):
     for r in INF:
         if r['class'] in('taxiway','taxilane') and r['g'].geom_type=='LineString' and r['g'].distance(AF)<100:
             t=dict(r['source_tags'] or []);tw.append(dict(r=t.get('ref',''),w=round(float(t.get('width') or (23 if r['class']=='taxiway' else 15))/U,1),p=np.round(np.asarray(r['g'].simplify(.6).coords)*2).astype(int)))
-    aps=[]
-    for r in AP:
-        for g in([r['g']] if r['g'].geom_type=='Polygon' else r['g'].geoms):
-            if g.distance(AF)<200:aps.append(dict(n=(r['names'] or {}).get('primary') or '',p=np.round(np.asarray(g.simplify(.8).exterior.coords)[:-1]*2).astype(int)))
+    # aprons, with the narrow strips between the paving and the terminal walls filled in, since planes park across them
+    aps=[];gg=[g for r in AP for g in([r['g']] if r['g'].geom_type=='Polygon' else r['g'].geoms) if g.distance(AF)<200]
+    if gg:
+        u=shapely.unary_union(gg);hl=[Polygon(np.asarray(f['p'])/2).buffer(0) for f in feat];w=shapely.unary_union([u]+[h for h in hl if h.distance(u)<9]).buffer(9,join_style='mitre').buffer(-9,join_style='mitre')
+        for g in([w] if w.geom_type=='Polygon' else w.geoms):
+            if g.area>200:aps.append(dict(n='',p=np.round(np.asarray(g.simplify(.8).exterior.coords)[:-1]*2).astype(int)))
     gates=[dict(r=dict(r['source_tags'] or []).get('ref',''),p=np.round(np.asarray(r['g'].centroid.coords)*2).astype(int)) for r in INF if r['class'] in('airport_gate','parking_position') and r['g'].distance(AF)<200]
     J=lambda L:[{**o,'p':[int(v) for v in np.asarray(o['p']).ravel()]} for o in L]
-    head=dict(id=pid,size=SIZE,n=N,q=q,mk=MK,var=round(var,2),centre=[lat0,lon0],runways=RW,taxiways=J(tw),aprons=J(aps),gates=J(gates),halls=J(feat),roads=[len(rd),int(sum(n for _,n in rd))],buildings=len(BL),near=n1,release=ov.REL)
+    head=dict(id=pid,size=SIZE,n=N,q=q,mk=MK,var=round(var,2),centre=[lat0,lon0],runways=RW,taxiways=J(tw),aprons=J(aps),gates=J(gates),halls=J(feat),roads=[len(rd),int(sum(n for _,n in rd))],buildings=len(BL),near=n1,far=dict(n=FN,size=SIZE*3,q=2),release=ov.REL)
     d=np.diff(Hq,axis=1,prepend=0).astype('<i2');d0=d.view('u1').reshape(-1,2);rpts=np.concatenate(rp).astype('<i4');rdl=rpts.copy();o=0
     for _,n in rd:rdl[o+1:o+n]=np.diff(rpts[o:o+n],axis=0);o+=n
     # road steps can be long, so they are kept in full
     ba=np.array(BL,'<i4');ba=ba[np.lexsort((ba[:,0]//800,ba[:,1]//800))] if 0 else ba
-    parts=[d0[:,0].tobytes(),d0[:,1].tobytes(),mask.tobytes(),np.array(rd,'<u2').tobytes(),rdl[:,0].astype('<i2').tobytes(),rdl[:,1].astype('<i2').tobytes(),ba[:,0].astype('<i2').tobytes(),ba[:,1].astype('<i2').tobytes(),ba[:,2:].astype('u1').T.tobytes()]
+    FG=np.where(FD<.6,-9,np.maximum(FD/U,1));FG=np.round(FG/2).astype('<i2');fd_=np.diff(FG,axis=1,prepend=0).astype('<i2').view('u1').reshape(-1,2)
+    parts=[d0[:,0].tobytes(),d0[:,1].tobytes(),mask.tobytes(),np.array(rd,'<u2').tobytes(),rdl[:,0].astype('<i2').tobytes(),rdl[:,1].astype('<i2').tobytes(),ba[:,0].astype('<i2').tobytes(),ba[:,1].astype('<i2').tobytes(),ba[:,2:].astype('u1').T.tobytes(),fd_[:,0].tobytes(),fd_[:,1].tobytes()]
     hj=json.dumps(head,separators=(',',':')).encode();hj+=b' '*(-len(hj)%4);raw=struct.pack('<I',len(hj))+hj+b''.join(parts);out=os.path.join(HERE,'..','maps',pid+'.bin');os.makedirs(os.path.dirname(out),exist_ok=True);gz=gzip.compress(raw,9,mtime=0);open(out,'wb').write(gz)
     print('  file',len(gz)//1024,'KB from',len(raw)//1024,'KB; parts',[len(gzip.compress(p,6))//1024 for p in parts],'head',len(gzip.compress(hj))//1024)
-    np.savez_compressed(f'{CACHE}/{pid}_dbg.npz',H=Hq*q,town=town,tree=tree,ap=ap_,sand=sand,W=W[::4,::4])
+    np.savez_compressed(f'{CACHE}/{pid}_dbg.npz',H=Hq*q,town=town,tree=tree,ap=ap_,sand=sand,W=W[::4,::4],lake=LAKE[::4,::4],far=FG*2)
 if __name__=='__main__':
     for p in sys.argv[1:]:main(p)
