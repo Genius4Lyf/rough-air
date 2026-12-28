@@ -101,7 +101,7 @@ const SHAPE={ // length, radius, half span, wing root chord, engine count/place,
 const fanTex=canvasTex(256,256,g=>{g.fillStyle='#0c0e11';g.fillRect(0,0,256,256);g.translate(128,128);for(let i=0;i<22;i++){g.rotate(Math.PI/11);const q=g.createLinearGradient(-12,0,14,0);q.addColorStop(0,'#1a1e24');q.addColorStop(.55,'#8f98a3');q.addColorStop(1,'#23272e');g.fillStyle=q;g.beginPath();g.moveTo(-4,-30);g.quadraticCurveTo(-20,-80,-2,-124);g.lineTo(18,-121);g.quadraticCurveTo(0,-80,9,-30);g.fill()}
   g.fillStyle='#2b3038';g.beginPath();g.arc(0,0,36,0,7);g.fill();g.strokeStyle='#e9edf2';g.lineWidth=6;g.lineCap='round';g.beginPath();for(let a=0;a<9;a+=.2){const r=4+a*3.1;a?g.lineTo(Math.cos(a)*r,Math.sin(a)*r):g.moveTo(r,0)}g.stroke()});
 function livery(k,sh){
-  const q_=sh.ts||1,W=1024*q_,H=4096*q_,L=sh.L,cir=6.283*sh.R,px=W/cir,py=H/L,win=[];
+  const q_=(sh.ts||1)*(RA.Phone&&RA.Phone.on?sh.ts?.8:.5:1),W=1024*q_,H=4096*q_,L=sh.L,cir=6.283*sh.R,px=W/cir,py=H/L,win=[];
   const paint=(c,em)=>{const w=W,h=H;c.fillStyle=em?'#000':'#f4f6f8';c.fillRect(0,0,w,h);
     if(!em){ // belly, tail sweep, panel lines
       c.fillStyle='#c4cad1';c.fillRect(.385*w,.1*h,.23*w,.72*h);
@@ -274,6 +274,13 @@ class View{
   grade(n){const f=this.film,was=this.tier;this.tier=n;f.off=n===0&&!HI;f.msaa=n===2?(HI?4:2):n===1?2:0;if(was===n)return;this.r.shadowMap.enabled=n>0;const lite=n===0||n===1&&!HI,set=m=>{if(m.defines&&m.userData.can){if(lite)m.defines.LITE='';else delete m.defines.LITE}m.needsUpdate=true},all=o=>{if(o.material)[].concat(o.material).forEach(set)};this.scene.traverse(all);if(this.pit)this.pit.scene.traverse(all);this.thin()}
   thin(){const n=this.tier??2,k=n===2?1:n===1?.65:.35;if(this.world)this.world.traverse(o=>{if(o.userData.thin)o.count=Math.ceil(o.userData.thin*k);if(o.userData.far)o.geometry.setIndex(o.userData.far[n===2?0:1])})}
   // ---- build a world from a route
+  // the light of the sky, as a picture that shiny things reflect
+  light(){
+    const es=new T.Scene(),em=this.sky.clone();em.material=this.sky.material.clone();em.material.uniforms=this.sky.material.uniforms;em.material.vertexShader='varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position*50.,1.);}';em.material.depthTest=true;es.add(em);
+    const tm=this.r.toneMapping;this.r.toneMapping=T.NoToneMapping;this.env&&this.env.dispose();this.env=this.pmrem.fromScene(es,0,.1,200);this.scene.environment=this.env.texture;this.r.toneMapping=tm;
+  }
+  // after a phone has taken the picture away and given it back: what was only ever kept on the graphics chip is made again. Everything else goes back up by itself
+  revive(){this.pmrem=new T.PMREMGenerator(this.r);this.env=null;for(const l of[this.sun,this.pit&&this.pit.sun])if(l&&l.shadow.map)l.shadow.map=null;this.light();this.r.shadowMap.needsUpdate=true;this.resize()}
   async load(land,tick){
     const st=land.st,k=this.look=LOOKS[st.look],wait=async p=>{tick&&tick(p);await new Promise(r=>setTimeout(r,0))};
     this.dispose();this.land=land;U.uMap.value=land.SIZE;this.papi=[];this.fogBase=k.fog;U.uWhite.value=0;this.inCloud=0;const W=this.world=new T.Group();const R=rng(st.seed*13+1);
@@ -281,8 +288,7 @@ class View{
     if(st.terrain==='savanna'&&st.look!=='dust')U.uFogD.value=Math.max(k.fog,land.real?.00017:.0003);if(land.real&&!st.vis)U.uFogD.value*={kili:.2,cape:.5,plateau:.5,lagoon:.68,islands:.68}[st.terrain]||1;if(st.vis)U.uFogD.value=Math.max(k.fog,4.52/st.vis);this.fogBase=U.uFogD.value;
     this.r.toneMappingExposure=k.exp;this.sun.color.set(k.sunC);this.sun.intensity=k.sunI;this.hemi.color.set(k.hor).lerp(C(k.top),.35);this.hemi.groundColor.set(LAND[st.terrain][0]).multiplyScalar(.6);this.hemi.intensity=k.amb*(k.night?1.3:1.5);
     const wu=this.water.material.uniforms;wu.uChop.value=k.chop;wu.uReal.value=land.real?1:0;wu.uL.value=k.night?.13:st.look==='storm'||st.look==='gale'?.5:1;wu.uA.value.set({lagoon:'#0f4650',islands:'#06435e',cape:'#0c3a48'}[st.terrain]||'#12404a');wu.uB.value.set({lagoon:'#4c8a72',islands:'#2fc0b4',cape:'#3d8a86'}[st.terrain]||'#3f8574');
-    const es=new T.Scene(),em=this.sky.clone();em.material=this.sky.material.clone();em.material.uniforms=this.sky.material.uniforms;em.material.vertexShader='varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position*50.,1.);}';em.material.depthTest=true;es.add(em);
-    const tm=this.r.toneMapping;this.r.toneMapping=T.NoToneMapping;this.env&&this.env.dispose();this.env=this.pmrem.fromScene(es,0,.1,200);this.scene.environment=this.env.texture;this.r.toneMapping=tm;
+    this.light();
     this.cam.far=land.real?44000:20000;this.cam.updateProjectionMatrix();this.maskStart(land);if(land.real)this.realMask(land);await wait(.15);this.terrain(W,land);await wait(.4);
     if(land.real){this.socks=[];land.strips.forEach((w,i)=>this.airfield(W,w,land,i));await wait(.45);await this.realScene(W,land,R,wait)}else{
     this.airfield(W,land.start,land,0);this.airfield(W,land.dest,land,1);await wait(.5);

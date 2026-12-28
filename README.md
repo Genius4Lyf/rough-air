@@ -17,6 +17,14 @@ A cinematic airliner game that runs in the browser, on desktop and phone. Fly pa
 
 Press **K** in flight for every key. The career and the daily storm keep their own flight model, so scores and the world board are unchanged. Every flight now starts in the pilot's seat; Settings can change that.
 
+## On a phone
+
+- **Either way up.** Sideways gives the widest view: wheel under the left thumb, thrust levers under the right, figures and buttons in one low strip. Only the buttons that mean something now are shown. Computers and tablets keep their own layout.
+- **Install.** The page offers it when it opens on a phone. Android's browsers have an install window that the button opens, once the player has been on the page for about half a minute. An iPhone has none, so the steps are written out. Inside another app, such as Instagram, it says how to get to the browser. Whoever says no is asked again after a week, three times at most.
+- **Tilt steering** is in Settings and on the pause screen. It is off until chosen. The way the phone is held at the start is level, and a button in flight resets it.
+- **Habits.** The screen stays on in flight and only then, sound comes back after a call, Back pauses a flight, and a flight survives the phone taking the picture away to free memory.
+- **Downloads** are kept on the phone by `sw.js`, so the next visit starts quickly and works with no connection, apart from the world board. Raise `data-v` and every `?v=` in `index.html` with each release, as before: that is what replaces the kept files.
+
 ## Play it locally
 
 There is no build step. Serve the folder and open it:
@@ -58,6 +66,7 @@ The tables are created on first use. Without a database the game still plays, an
 | Keyboard | Arrow keys | W and S | C camera, Esc pause, R restart |
 | Phone | Drag on the left | Slide on the right | Camera and pause buttons |
 | Phone, simulator | Drag the control wheel | Drag the levers | Drag the picture to look around |
+| Phone, tilting | Tilt it like a control wheel | As above | The level button makes how you hold it now straight ahead |
 | Gamepad | Left stick | Triggers | |
 
 ## Files
@@ -76,6 +85,8 @@ The tables are created on first use. Without a database the game still plays, an
 | `cockpit.js` | The flight deck: windows, panels, live screens, moving controls |
 | `hands.js` | The small live pictures: the captain's hands and the co-pilot who signals |
 | `school.js` | The exercises, the co-pilot's signals and how a flight is marked. No graphics |
+| `phone.js` | Everything only a phone needs: full screen, installing, tilt, staying awake, sound after a call |
+| `sw.js`, `manifest.webmanifest` | Keep downloads on the phone, and describe the game to its home screen |
 | `classroom.js` | The panel for choosing an exercise, and the debrief |
 | `flightdeck.js` | The simulator's controls, dashboard, lessons, call-outs and warnings |
 | `game.js` | Menus, controls, sound, cameras, saving, daily storm, challenge codes |
